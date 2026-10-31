@@ -19,15 +19,15 @@ extension Notification.Name {
 /// SwiftUI's current content and of a previously saved window frame.
 enum ManagerWindowLayout {
     /// A hosting controller normally exports its SwiftUI root's minimum size
-    /// to AppKit. The manager has a scrolling sidebar and detail area, so that
-    /// dynamic minimum is incorrect: it grows with device rows and whichever
-    /// detail page is selected. The NSWindow owns the fixed floor instead.
+    /// and intrinsic size to AppKit. The manager has a scrolling sidebar and
+    /// detail area, so either dynamic size is incorrect: it makes AppKit lay
+    /// the root out at its natural height and clip it inside a smaller window.
+    /// The NSWindow owns the fixed floor while the hosting view fills its
+    /// content bounds.
     static func hostingSizingOptions(
         from inherited: NSHostingSizingOptions
     ) -> NSHostingSizingOptions {
-        var options = inherited
-        options.remove(.minSize)
-        return options
+        []
     }
 
     /// Keep a saved frame on the current screen. This is intentionally a

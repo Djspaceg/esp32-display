@@ -200,7 +200,8 @@ if ! codesign -d --entitlements :- "$APP" 2>&1 \
 fi
 echo "verified Data Protection Keychain access group"
 
-registered_paths="$("$LSREGISTER" -dump | awk '
+registered_espdisplay_paths() {
+  "$LSREGISTER" -dump | awk '
   /^path:[[:space:]]+/ {
     if (path != "" && identifier == "com.resourcefork.espdisplay") print path
     path = $0
@@ -213,13 +214,29 @@ registered_paths="$("$LSREGISTER" -dump | awk '
   END {
     if (path != "" && identifier == "com.resourcefork.espdisplay") print path
   }
-')"
-if [[ "$registered_paths" != "$APP" ]]; then
-  echo "error: expected exactly one registered ESPDisplay path: $APP" >&2
+'
+}
+
+# Finder can register a trashed app while moving it there. Ask LaunchServices
+# to forget stale locations, but an old app that is still running can register
+# itself again until the user quits it.
+while IFS= read -r stale_registration; do
+  [[ -n "$stale_registration" && "$stale_registration" == /* ]] || continue
+  [[ "$stale_registration" == "$APP" ]] && continue
+  "$LSREGISTER" -u "$stale_registration" || true
+done < <(registered_espdisplay_paths)
+
+registered_paths="$(registered_espdisplay_paths)"
+if ! print -r -- "$registered_paths" | grep -Fxq "$APP"; then
+  echo "error: installed ESPDisplay path is not registered: $APP" >&2
   printf '%s\n' "$registered_paths" >&2
   exit 1
 fi
-echo "verified exactly one registered ESPDisplay path"
+if [[ ! -d "$APP" || -e "$LEGACY_APP" ]]; then
+  echo "error: expected exactly one installed ESPDisplay app at $APP" >&2
+  exit 1
+fi
+echo "verified the installed ESPDisplay app and exactly one /Applications copy"
 
 echo "built and Apple Development signed $APP"
 echo "open manager:      open $APP"
