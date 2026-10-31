@@ -18,6 +18,11 @@ extension Notification.Name {
 /// Policies that keep the hand-built manager window usable independently of
 /// SwiftUI's current content and of a previously saved window frame.
 enum ManagerWindowLayout {
+    /// NavigationSplitView's AppKit bridge has a 441-point fitting height.
+    /// In a full-size transparent titlebar window, the titlebar consumes 40
+    /// points of the content layout rect, so the window floor must include it.
+    static let minimumContentSize = NSSize(width: 540, height: 481)
+
     /// A hosting controller normally exports its SwiftUI root's minimum size
     /// and intrinsic size to AppKit. The manager has a scrolling sidebar and
     /// detail area, so either dynamic size is incorrect: it makes AppKit lay
@@ -2256,6 +2261,7 @@ struct MirrorHero: View {
                 .font(.callout)
                 .fontWeight(.medium)
                 .textSelection(.enabled)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
@@ -2567,7 +2573,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate,
         // contentMinSize rather than minSize: with fullSizeContentView the
         // content view is the whole window, so constraining the frame and
         // constraining the content are off by the titlebar height.
-        window.contentMinSize = NSSize(width: 540, height: 360)
+        window.contentMinSize = ManagerWindowLayout.minimumContentSize
         // fullSizeContentView lets the sidebar's glass run the whole height of
         // the window and up behind the titlebar, which is what makes the
         // sidebar and the title area read as one surface rather than two.

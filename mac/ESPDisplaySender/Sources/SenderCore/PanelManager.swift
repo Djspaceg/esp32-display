@@ -485,12 +485,13 @@ final class PanelManager: ObservableObject {
         otaPasswords: OTAPasswordStoring = InMemoryOTAPasswordStore(),
         settings: SenderSettings = SenderSettings(),
         settingsPersistenceURL: URL? = nil,
-        recoveryStore: UsbRecoveryStore? = nil
+        recoveryStore: UsbRecoveryStore? = nil,
+        screenDevices: ScreenDeviceController? = nil
     ) {
         defaultDisplayName = ""
         self.recoveryStore = recoveryStore
         // Never live here: a preview or a test must not cover a screen.
-        screenDevices = ScreenDeviceController(storeURL: nil, live: false)
+        self.screenDevices = screenDevices ?? ScreenDeviceController(storeURL: nil, live: false)
         // In memory by default, never the keychain: this initialiser is what the
         // SwiftUI previews and the tests use, and both run unsigned.
         self.otaPasswords = otaPasswords
