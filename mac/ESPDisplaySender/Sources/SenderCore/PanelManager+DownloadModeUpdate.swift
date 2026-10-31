@@ -260,7 +260,7 @@ extension PanelManager {
         guard !fits.isEmpty else {
             let size = identity.flashBytes.map { "\($0 / 0x100000) MB" } ?? "its"
             return refused(
-                "This firmware does not fit this board",
+                "This firmware does not fit this device",
                 "The board has \(size) of flash, which no \(chipName) firmware here "
                     + "supports.")
         }
@@ -285,8 +285,8 @@ extension PanelManager {
                 exactTarget = target
             } else {
                 return refused(
-                    "This firmware has nothing for this board's family",
-                    "The board takes the \(family) firmware, and this file has none. "
+                    "This firmware has nothing for this device's family",
+                    "The device takes the \(family) firmware, and this file has none. "
                         + "Choose firmware that includes it.")
             }
         } else {
@@ -295,13 +295,13 @@ extension PanelManager {
                 if current.isEmpty {
                     return refused(
                         "Choose the firmware family",
-                        "This firmware is built for particular \(chipName) boards. "
-                            + "Choose which one this board is.")
+                        "This firmware is built for particular \(chipName) devices. "
+                            + "Choose which device this is.")
                 }
                 return refused(
                     "Choose the firmware family",
                     "This firmware has \(current.count) \(chipName) images. Choose "
-                        + "which one this board takes.")
+                        + "which one this device takes.")
             }
             image = current[0]
             exactTarget = target
@@ -310,17 +310,17 @@ extension PanelManager {
         let accepted = image.acceptedProfiles(for: exactTarget)
         if let profile {
             if !accepted.isEmpty, !accepted.contains(profile) {
-                let board = GeneratedBoardCatalog.boardNameByProfile[profile] ?? "this board"
+                let board = GeneratedBoardCatalog.boardNameByProfile[profile] ?? "this device"
                 return refused(
-                    "This firmware version does not support this board",
+                    "This firmware version does not support this device",
                     "\(version) does not support the \(board), so it would not start "
                         + "its screen. Choose a version that supports it.")
             }
         } else if image.drivesCarrierPins {
             return refused(
-                "Choose which board this is",
-                "This firmware drives pins that differ between \(chipName) boards, "
-                    + "so it is only written once the board is named.")
+                "Choose which device this is",
+                "This firmware drives pins that differ between \(chipName) devices, "
+                    + "so it is only written once the device is named.")
         }
         return .success(exactTarget)
     }
@@ -430,7 +430,7 @@ extension PanelManager {
             } ?? true
         }
         let chips = usableChip(chip).map { [$0] } ?? Array(Set(named.map(\.chip)))
-        let titles: Set<String> = ["Choose the firmware family", "Choose which board this is"]
+        let titles: Set<String> = ["Choose the firmware family", "Choose which device this is"]
         // Settled only when every chip it could be resolves the same way.
         return chips.count != 1 || chips.contains { chip in
             let identity = DownloadModeIdentity(

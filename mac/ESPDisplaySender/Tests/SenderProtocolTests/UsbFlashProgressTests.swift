@@ -210,7 +210,7 @@ final class UsbFlashProgressTests: XCTestCase {
         var onboarding = UsbFlashSession(flow: .onboarding)
         onboarding.apply(.phase(.waitingForBoard(wait)), at: 0)
         onboarding.fail(title: "The board did not come back", message: "m", at: 45)
-        XCTAssertEqual(onboarding.failure?.step, "Waiting for the board to answer")
+        XCTAssertEqual(onboarding.failure?.step, "Waiting for the device to answer")
         XCTAssertEqual(onboarding.failure?.lastSeen, ["no answer from /dev/x within 3 s"])
         XCTAssertTrue(onboarding.failure?.nextAction.contains("Set up WiFi only") ?? false)
 
@@ -228,7 +228,7 @@ final class UsbFlashProgressTests: XCTestCase {
         var session = UsbFlashSession(flow: .onboarding)
         session.apply(.phase(.findingBoard), at: 0)
         session.fail(title: "Device name already in use", message: "m", at: 1)
-        XCTAssertEqual(session.failure?.step, "Checking the board before writing")
+        XCTAssertEqual(session.failure?.step, "Checking the device before writing")
         XCTAssertTrue(session.failure?.nextAction.hasPrefix("Nothing was written.") ?? false)
     }
 

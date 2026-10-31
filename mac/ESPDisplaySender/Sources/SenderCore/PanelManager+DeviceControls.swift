@@ -400,7 +400,7 @@ extension PanelManager {
             switch usbSerialState(for: serviceName) {
             case .enumeratedUnverified:
                 return "USB is connected, but the app has not verified this "
-                    + "board's hardware ID yet."
+                    + "device's hardware ID yet."
             case .mismatch:
                 return "The connected USB device does not match this board."
             case .ambiguous:

@@ -725,9 +725,9 @@ final class FirmwareUpdateTests: XCTestCase {
         XCTAssertEqual(plan.headline, "Update over USB: the partition layout changes")
         XCTAssertEqual(
             plan.detail,
-            "This board uses partition layout universal-8m-doom-ota, and this "
+            "This device uses partition layout universal-8m-doom-ota, and this "
                 + "firmware needs universal-8m-doom-saves-ota. A WiFi update cannot "
-                + "rewrite the partition table, so connect the board over USB and "
+                + "rewrite the partition table, so connect the device over USB and "
                 + "update it there; that writes the new table and firmware together "
                 + "without erasing saved settings.")
         XCTAssertEqual(

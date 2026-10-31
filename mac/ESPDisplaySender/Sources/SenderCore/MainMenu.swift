@@ -82,7 +82,7 @@ final class MainMenuController: NSObject {
         // For a board the list does not show, or shows as not connected: the
         // repair flow with no board chosen.
         let recover = menu.addItem(
-            withTitle: "Recover Board\u{2026}", action: #selector(recoverBoard(_:)),
+            withTitle: "Recover Device\u{2026}", action: #selector(recoverBoard(_:)),
             keyEquivalent: "")
         recover.target = self
         menu.addItem(.separator())

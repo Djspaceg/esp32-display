@@ -120,7 +120,7 @@ struct FirmwareUpdatePlan: Equatable {
         case .targetUnknown(let bundleTargets):
             return FirmwareUpdatePlan(
                 headline: "Exact firmware target not reported",
-                detail: "ESP32-S3 boards can use different screens and pin maps "
+                detail: "ESP32-S3 devices can use different screens and pin maps "
                     + "while reporting the same chip. This bundle carries "
                     + "\(describeTargets(bundleTargets)); reconnect over USB to "
                     + "read CFGSHOW target metadata. C6 can use its unique c6 target.",
@@ -152,7 +152,7 @@ struct FirmwareUpdatePlan: Equatable {
                     + "\"unknown\". This bundle carries \(describe(bundleChips)), "
                     + "so choose which image to push - or update over USB with "
                     + "tools/espdisp.py flash, which reads the chip from the "
-                    + "board.",
+                    + "device.",
                 action: .chooseImage)
         }
     }
@@ -169,9 +169,9 @@ struct FirmwareUpdatePlan: Equatable {
         else { return nil }
         return FirmwareUpdatePlan(
             headline: "Update over USB: the partition layout changes",
-            detail: "This board uses partition layout \(reported), and this "
+            detail: "This device uses partition layout \(reported), and this "
                 + "firmware needs \(required). A WiFi update cannot rewrite the "
-                + "partition table, so connect the board over USB and update it "
+                + "partition table, so connect the device over USB and update it "
                 + "there; that writes the new table and firmware together "
                 + "without erasing saved settings.",
             action: .blocked)
@@ -195,7 +195,7 @@ struct FirmwareUpdatePlan: Equatable {
             headline: "Running version not reported",
             detail: "The installed firmware does not report its version over USB. "
                 + "The bundle's \(image.chip) image is \(bundleVersion). The app "
-                + "will re-verify the USB board before writing it." + caveat,
+                + "will re-verify the USB device before writing it." + caveat,
             action: .uncertain)
     }
 
@@ -609,15 +609,15 @@ struct FirmwareUpdateSheet: View {
         }
     }
 
-    /// A board on USB whose firmware does not identify it: it is read in
+    /// A device on USB whose firmware does not identify it: it is read in
     /// flashing mode before the write, and when nothing the app knows names
     /// its family, the person chooses it here.
     @ViewBuilder
     private var downloadModeSection: some View {
-        Section("Board") {
-            Text("This board's firmware isn't saying what it is, so the app reads "
+        Section("Device") {
+            Text("This device's firmware does not identify it, so the app reads "
                 + "it in flashing mode first: its chip, flash size and MAC. Nothing "
-                + "is written unless the MAC is this board's.")
+                + "is written unless the MAC matches this device.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -632,7 +632,7 @@ struct FirmwareUpdateSheet: View {
                     }
                 }
                 .disabled(isPushing)
-                Text("Nothing the app knows about this board names its firmware "
+                Text("Nothing the app knows about this device names its firmware "
                     + "family. Choose the one it takes; the chip esptool reads must "
                     + "match it before anything is written.")
                     .font(.caption)
@@ -830,11 +830,11 @@ struct FirmwareUpdateSheet: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(usbWillDetect
-                    ? "Verify the USB board, then choose its image"
+                    ? "Verify the USB device, then choose its image"
                     : plan.headline)
                     .fontWeight(.medium)
                 Text(usbWillDetect
-                    ? "Before writing, the app re-reads the board's hardware ID, "
+                    ? "Before writing, the app re-reads the device's hardware ID, "
                         + "target, chip and MAC with CFGSHOW and esptool, then uses "
                         + "only the matching exact-target image from this bundle."
                     : plan.detail)
@@ -907,6 +907,12 @@ struct FirmwareUpdateSheet: View {
     /// under its buttons so progress and failure are never below the fold.
     private var actionBar: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let reason = pushUnavailableReason, !isPushing {
+                Text(reason)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             actionButtons
             // At the bottom of the footer, under the buttons: the footer
             // floats over the form, so this is on screen for the whole run.
@@ -1052,6 +1058,38 @@ struct FirmwareUpdateSheet: View {
             return target.usbDevice != nil && usbBundleCanWrite(bundle)
                 && !(needsFamilyChoice && target.chosenFamily == nil)
         }
+    }
+
+    private var pushUnavailableReason: String? {
+        if isRefreshingUSBDevices {
+            return "Refreshing connected USB devices."
+        }
+        if isRestartingBoard {
+            return "Restarting the device."
+        }
+        guard let bundle else {
+            return "Choose a firmware bundle."
+        }
+        switch selectedTransport {
+        case .wifi:
+            if !plan(bundle).canPush {
+                return plan(bundle).headline
+            }
+            if password.isEmpty {
+                return "Enter this device's OTA password."
+            }
+        case .usb:
+            if target.usbDevice == nil {
+                return "Connect this device over USB, or choose WiFi."
+            }
+            if needsFamilyChoice && target.chosenFamily == nil {
+                return "Choose the firmware family for this device."
+            }
+            if !usbBundleCanWrite(bundle) {
+                return "Choose a current firmware bundle for this device."
+            }
+        }
+        return nil
     }
 
     private var confirmationTitle: String {

@@ -478,7 +478,7 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
         if let name = request.alreadyAddedAs {
             return UsbOnboardingPlan(
                 headline: "Already added as \"\(name)\"",
-                detail: "This board is already in the sidebar. Select "
+                detail: "This device is already in the sidebar. Select "
                     + "\"\(name)\" there to change its WiFi or its firmware, or "
                     + "choose another USB device here.",
                 action: .alreadyAdded)
@@ -487,21 +487,21 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
         guard plan.canStart else { return plan }
         if request.boardBeingRead {
             return UsbOnboardingPlan(
-                headline: "Reading the board…",
-                detail: "The board is being asked what it is. This takes a few "
+                headline: "Reading the device…",
+                detail: "The device is being asked what it is. This takes a few "
                     + "seconds, and starting meanwhile would talk over it.",
                 action: .readingBoard)
         }
         guard !request.hardwareIDKnown else { return plan }
         var detail = "Every device is recorded under its own hardware "
-            + "ID, and neither the board's firmware nor esptool has reported one. "
+            + "ID, and neither the device's firmware nor esptool has reported one. "
         if case .failed(let reason) = request.detection {
-            detail += "esptool could not read the board: \(reason) "
+            detail += "esptool could not read the device: \(reason) "
         }
         detail += "Press the refresh button (↻) beside the USB device to read it "
             + "again."
         return UsbOnboardingPlan(
-            headline: "Read the board's hardware ID",
+            headline: "Read the device's hardware ID",
             detail: detail,
             action: .identifyBoard)
     }
@@ -511,19 +511,19 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
         if request.port.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard !request.availablePorts.isEmpty else {
                 return UsbOnboardingPlan(
-                    headline: "Connect the board",
+                    headline: "Connect the device",
                     detail: "No USB serial device is connected to this Mac. Plug "
-                        + "the board in with a data cable - a charge-only cable "
+                        + "the device in with a data cable - a charge-only cable "
                         + "powers it without appearing here - and press Refresh.",
                     action: .connectDevice)
             }
             return UsbOnboardingPlan(
                 headline: "Choose the USB device",
-                detail: "Pick the board's serial device above. Nothing is sent to "
+                detail: "Pick the device's serial device above. Nothing is sent to "
                     + "a device this app picked by itself, which is deliberate: "
                     + "esptool will choose one on its own if it is not told, and "
                     + "the wrong choice writes firmware to somebody's working "
-                    + "board.",
+                    + "device.",
                 action: .chooseDevice)
         }
 
@@ -537,8 +537,8 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
             if case .silent = request.existing, case .missing = request.tool {
                 return UsbOnboardingPlan(
                     headline: "Nothing answered on that device",
-                    detail: "The board did not answer, and the esptool that would "
-                        + "confirm which board it is before anything is sent is "
+                    detail: "The device did not answer, and the esptool that would "
+                        + "confirm which device it is before anything is sent is "
                         + "not installed - and flashing needs it too. Install it "
                         + "with \"arduino-cli core install esp32:esp32\".",
                     action: .boardNotAnswering)
@@ -547,7 +547,7 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
             if case .silent = request.existing {
                 return UsbOnboardingPlan(
                     headline: "Send the WiFi credentials",
-                    detail: "The board did not answer when it was first asked, so it "
+                    detail: "The device did not answer when it was first asked, so it "
                         + "is asked again, and its chip and MAC are read, before "
                         + "anything is sent. Its credentials for \"\(request.ssid)\" "
                         + "then go over the cable and it restarts and joins. The "
@@ -569,7 +569,7 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
             if case .missing(let searched) = request.tool {
                 return UsbOnboardingPlan(
                     headline: "The esp32 core is not installed",
-                    detail: "Writing a board over USB uses the esptool that comes "
+                    detail: "Writing a device over USB uses the esptool that comes "
                         + "with the Arduino esp32 core, and it was not found"
                         + describeSearched(searched)
                         + " Install it with \"arduino-cli core install "
@@ -590,21 +590,21 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
             switch request.detection {
             case .notAttempted:
                 return UsbOnboardingPlan(
-                    headline: "Read the board",
-                    detail: "The chip is read off the board rather than chosen "
+                    headline: "Read the device",
+                    detail: "The chip is read off the device rather than chosen "
                         + "from a list, so the right image is written whichever "
-                        + "board this is.",
+                        + "device this is.",
                     action: .detectChip)
             case .failed(let reason):
                 return UsbOnboardingPlan(
-                    headline: "Could not tell what this board is",
-                    detail: "esptool could not read the chip: \(reason) A board "
+                    headline: "Could not tell what this device is",
+                    detail: "esptool could not read the chip: \(reason) A device "
                         + "in the middle of booting, a cable that only carries "
                         + "power, or another program holding the port all look "
                         + "like this. Press the refresh button (↻) to read it "
                         + "again, or use "
-                        + "\"Repair a Board\", which writes the firmware through the "
-                        + "chip's own bootloader for the board you choose.",
+                        + "\"Repair a Device\", which writes the firmware through the "
+                        + "chip's own bootloader for the device you choose.",
                     action: .chipUnreadable)
             case .detected(let chip, _):
                 guard let bundle = request.bundle else {
@@ -617,14 +617,14 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
                         return UsbOnboardingPlan(
                             headline: "No image for \(named) in this firmware",
                             detail: "The firmware loaded here has no "
-                                + "\(chip) image for \(named). Choose another board "
+                                + "\(chip) image for \(named). Choose another device "
                                 + "model, or an .espdispfw file that includes it.",
                             action: .noImageForChip)
                     }
                     guard !boards.isEmpty else {
                         return UsbOnboardingPlan(
-                            headline: "Nothing in this firmware for this board",
-                            detail: "This board is an \(chip), and the firmware that "
+                            headline: "Nothing in this firmware for this device",
+                            detail: "This device is an \(chip), and the firmware that "
                                 + "is loaded has no usable image for it"
                                 + (request.unavailableReason.map { ": \($0)" } ?? "")
                                 + ". Choose an .espdispfw file that includes \(chip), "
@@ -632,11 +632,11 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
                             action: .noImageForChip)
                     }
                     return UsbOnboardingPlan(
-                        headline: "Choose which board this is",
+                        headline: "Choose which device this is",
                         detail: "esptool read an \(chip), and the chip alone does "
-                            + "not say which board this is, so the board "
+                            + "not say which device this is, so the device "
                             + "is named before anything is written. "
-                            + "Choose it under Board model: "
+                            + "Choose it under Device model: "
                             + boards.joined(separator: ", ") + ".",
                         action: .chooseBoard)
                 }
@@ -645,8 +645,8 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
                     .flatMap(\.targets))).sorted()
                 guard !compatibleTargets.isEmpty else {
                     return UsbOnboardingPlan(
-                        headline: "Nothing in this firmware for this board",
-                        detail: "This board is an \(chip). The bundle carries "
+                        headline: "Nothing in this firmware for this device",
+                        detail: "This device is an \(chip). The bundle carries "
                             + "\(describe(bundle.chips)). Choose a bundle that "
                             + "includes \(chip), or build one with "
                             + "tools/espdisp.py bundle --family <family>.",
@@ -660,7 +660,7 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
                           image.chip == chip
                     else {
                         return UsbOnboardingPlan(
-                            headline: "That target does not match this board",
+                            headline: "That target does not match this device",
                             detail: "The selected target \(selected) is not a \(chip) "
                                 + "image in this bundle. Choose one of "
                                 + "\(compatibleTargets.joined(separator: ", ")).",
@@ -682,9 +682,9 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
 
                 guard let writes = bundle.flashPlan(forTarget: target) else {
                     return UsbOnboardingPlan(
-                        headline: "This bundle cannot set up a blank board",
+                        headline: "This bundle cannot set up a blank device",
                         detail: "The \(target) image does not carry the bootloader, "
-                            + "partition table and boot_app0 a board that has never "
+                            + "partition table and boot_app0 a device that has never "
                             + "been flashed also needs. It is still a good "
                             + "over-the-air update. Build a current one with "
                             + "tools/espdisp.py bundle.",
@@ -719,11 +719,11 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
                         " (build \($0.summary))"
                     } ?? ""
                     versionNote = direction == nil
-                        ? "The board reports \(reported)\(build), which cannot be "
+                        ? "The device reports \(reported)\(build), which cannot be "
                             + "placed against \(version): it may be a different "
                             + "build of the same version, an upgrade or a "
                             + "downgrade. Flashing is still offered. "
-                        : "The board reports \(reported)\(build). "
+                        : "The device reports \(reported)\(build). "
                 } else {
                     versionNote = ""
                 }
@@ -734,7 +734,7 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
                         + "one go at the addresses the bundle carries. The image "
                         + "targets \(target) and its chip matches \(chip). Then the "
                         + "credentials for \"\(request.ssid)\" go over the same "
-                        + "cable and the board restarts, joins, and appears in "
+                        + "cable and the device restarts, joins, and appears in "
                         + "the sidebar by itself.",
                     action: .flash,
                     direction: direction)
@@ -752,10 +752,10 @@ public struct UsbOnboardingPlan: Equatable, Sendable {
         if request.ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return UsbOnboardingPlan(
                 headline: "Choose the WiFi network",
-                detail: "The board needs credentials of its own to reach this Mac. "
+                detail: "The device needs credentials of its own to reach this Mac. "
                     + "The images in a bundle carry whatever network their builder "
                     + "compiled in, which is why they are sent separately, and the "
-                    + "board's own saved network wins on the next boot.",
+                    + "device's own saved network wins on the next boot.",
                 action: .chooseNetwork)
         }
         if request.credential == .incomplete {

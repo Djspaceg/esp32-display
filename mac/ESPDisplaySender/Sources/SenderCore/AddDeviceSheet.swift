@@ -179,7 +179,7 @@ struct AddDeviceSheet: View {
                     .labelsHidden()
                     .fixedSize()
                     .disabled(running)
-                    .help(port.isEmpty ? "Choose a connected board" : port)
+                    .help(port.isEmpty ? "Choose a connected device" : port)
                     .onChange(of: port) { _, _ in
                         work?.cancel()
                         inspect()
@@ -196,7 +196,7 @@ struct AddDeviceSheet: View {
                     .help("Look for USB serial devices again")
                 }
             }
-            LabeledContent("Board") {
+            LabeledContent("Device") {
                 HStack(spacing: 6) {
                     if inspecting {
                         ProgressView().controlSize(.small)
@@ -229,7 +229,7 @@ struct AddDeviceSheet: View {
                 .disabled(running)
             }
             if requiresFirmwareForStableIdentity {
-                Text("Set up WiFi only is unavailable for this board: its firmware "
+                Text("Set up WiFi only is unavailable for this device: its firmware "
                     + "does not report a hardware ID this app can record it "
                     + "under, so it is flashed first.")
                     .font(.callout)
@@ -237,20 +237,16 @@ struct AddDeviceSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             LabeledContent("Not listed?") {
-                Button("Repair a Board…") { startRepair() }
+                Button("Repair a Device…") { startRepair() }
                     .disabled(running)
-                    .help("For a board that appears for a moment after it is plugged "
+                    .help("For a device that appears for a moment after it is plugged "
                         + "in, then disappears")
             }
         } header: {
             Text("Device")
         } footer: {
-            Text("The chip is read from the board. The C6 and S3 families each "
-                + "ship one universal image that serves every board in the "
-                + "family, so the chip picks it on its own. A P4 image drives the "
-                + "screen pins of whatever P4 it lands on, so its board must be "
-                + "known - from what the board reports or by choosing it - "
-                + "before its image is offered.")
+            Text("The app reads the chip first. C6 and S3 use one image per chip family; "
+                + "P4 also needs its model.")
         }
     }
 
@@ -264,7 +260,7 @@ struct AddDeviceSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !compatibleProfiles.isEmpty {
-                Picker("Board model", selection: $selectedProfile) {
+                Picker("Device model", selection: $selectedProfile) {
                     Text("Choose…").tag("")
                     ForEach(compatibleProfiles, id: \.self) { profile in
                         Text(GeneratedBoardCatalog.boardNameByProfile[profile] ?? profile)
@@ -304,9 +300,9 @@ struct AddDeviceSheet: View {
                 // The app ships firmware; it is picked once the board is read,
                 // or once its model is chosen above. Never "no firmware".
                 Text(compatibleProfiles.isEmpty
-                    ? "The firmware \(sourceName) is chosen once the board "
+                    ? "The firmware \(sourceName) is chosen once the device "
                         + "has been read."
-                    : "Choose the board model above, and the firmware "
+                    : "Choose the device model above, and the firmware "
                         + "\(sourceName) for it is used.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -348,7 +344,7 @@ struct AddDeviceSheet: View {
         } header: {
             Text("Firmware")
         } footer: {
-            Text("Erasing takes NVS with it, which is where a board keeps its "
+            Text("Erasing takes NVS with it, which is where a device keeps its "
                 + "network and its name, so it is off unless you ask. Without it "
                 + "the parts being written are replaced and everything else on the "
                 + "chip is left where it is.")
@@ -389,11 +385,8 @@ struct AddDeviceSheet: View {
         } header: {
             Text("WiFi")
         } footer: {
-            Text("The network is one of this Mac's saved networks, which are added "
-                + "and edited in Settings. Its credentials are sent over the cable "
-                + "and saved on the board, which is what lets one firmware bundle "
-                + "serve any network. A name is shortened to letters, numbers and "
-                + "dashes; leave it blank to keep the board's own.")
+            Text("Networks are managed in Settings and saved to the device over USB. "
+                + "Leave the name blank to keep the device's current name.")
         }
         // A network added or removed in Settings while this sheet is open.
         // The first one saved is chosen, as when the sheet opens; one that
@@ -738,7 +731,7 @@ struct AddDeviceSheet: View {
     }
 
     private var confirmationTitle: String {
-        guard let chip = detection.chip else { return "Write this board?" }
+        guard let chip = detection.chip else { return "Write this device?" }
         return "Write firmware to this \(chip)?"
     }
 

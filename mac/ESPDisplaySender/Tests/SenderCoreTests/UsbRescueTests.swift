@@ -941,9 +941,9 @@ final class UsbRescueTests: XCTestCase {
     }
 
     func testRescueStepsReadAsPlainInstructions() {
-        XCTAssertEqual(UsbFlashPhase.rescue(.plugIn).title, "Waiting for the board")
+        XCTAssertEqual(UsbFlashPhase.rescue(.plugIn).title, "Waiting for the device")
         XCTAssertEqual(UsbFlashPhase.rescue(.missed(esptoolReady: true)).title,
-                       "The board dropped off before esptool reached it")
+                       "The device disconnected before esptool reached it")
         XCTAssertEqual(UsbFlashPhase.rescue(.missed(esptoolReady: false)).detail,
                        "esptool is starting again.")
         XCTAssertEqual(
@@ -952,21 +952,21 @@ final class UsbRescueTests: XCTestCase {
                                   percent: 5, bytesBefore: 0, bytes: 1, totalBytes: 4))),
             "Rescue firmware is on - installing the real firmware")
         XCTAssertEqual(UsbRepairModel.headline(for: .catching, phase: .rescue(.plugIn)),
-                       "Waiting for the board")
+                       "Waiting for the device")
         XCTAssertEqual(UsbRepairModel.headline(for: .catching, phase: .enteringDownloadMode),
-                       "Got it - leave the board as it is")
+                       "Got it - leave the device as it is")
     }
 
     func testARepairFailureNamesTheStepAndWhatToDo() {
         var session = UsbFlashSession(flow: .repair)
         session.apply(.phase(.rescue(.startingEsptool)), at: 0)
         session.apply(.phase(.rescue(.plugIn)), at: 4)
-        XCTAssertEqual(session.phase?.title, "Waiting for the board")
-        XCTAssertTrue(session.transcript.text.contains("Waiting for the board - esptool is ready"))
+        XCTAssertEqual(session.phase?.title, "Waiting for the device")
+        XCTAssertTrue(session.transcript.text.contains("Waiting for the device - esptool is ready"))
         session.apply(.log(.esptool, "A fatal error occurred: could not open port"), at: 5)
         session.fail(title: "esptool stopped while waiting for the board",
                      message: "could not open port", at: 5)
-        XCTAssertEqual(session.failure?.step, "Waiting for the board")
+        XCTAssertEqual(session.failure?.step, "Waiting for the device")
         XCTAssertEqual(session.failure?.lastSeen, ["A fatal error occurred: could not open port"])
         XCTAssertTrue(session.failure?.nextAction.contains("press Resume, or Start Over") == true)
 

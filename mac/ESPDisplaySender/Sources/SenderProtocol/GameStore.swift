@@ -135,10 +135,10 @@ public enum GameStore {
         public var errorDescription: String? {
             switch self {
             case .newerVersion(let version):
-                return "The board's game store is version \(version), newer than this "
+                return "The device's game store is version \(version), newer than this "
                     + "app understands. Update the app before changing its game data."
             case .damaged(let why):
-                return "The board's game store directory is damaged (\(why)). Writing "
+                return "The device's game store directory is damaged (\(why)). Writing "
                     + "game data again replaces it."
             }
         }
@@ -305,7 +305,7 @@ public enum GameStore {
             else {
                 return .refuse(
                     title: "No game data partition",
-                    message: "The board's partition table has no usable \(QuakePak.flashRole) "
+                    message: "The device's partition table has no usable \(QuakePak.flashRole) "
                         + "partition. Update its firmware over USB first.")
             }
             return .area(Area(
@@ -318,14 +318,14 @@ public enum GameStore {
             guard let flashBytes else {
                 return .refuse(
                     title: "Flash size unknown",
-                    message: "esptool did not report this board's flash size, so the app "
+                    message: "esptool did not report this device's flash size, so the app "
                         + "cannot tell where its game data area ends. Nothing was written.")
             }
             let bytes = s3AreaBytes(flashBytes: flashBytes)
             guard bytes > 0 else {
                 return .refuse(
                     title: "No room for game data",
-                    message: "This board has \(flashBytes / 0x100000) MiB of flash, all of it "
+                    message: "This device has \(flashBytes / 0x100000) MiB of flash, all of it "
                         + "used by the firmware; extra game data needs 16 MiB. Nothing was "
                         + "written.")
             }
@@ -334,8 +334,8 @@ public enum GameStore {
                 description: "the flash past the firmware's 8 MiB"))
         default:
             return .refuse(
-                title: "No games on this board",
-                message: "Doom and Quake run only on ESP32-S3 and ESP32-P4 boards; this one "
+                title: "No games on this device",
+                message: "Doom and Quake run only on ESP32-S3 and ESP32-P4 devices; this one "
                     + "is \(chip.isEmpty ? "an unknown chip" : chip). Nothing was written.")
         }
     }
@@ -343,7 +343,7 @@ public enum GameStore {
     private static func staleLayout(family: String) -> AreaResult {
         .refuse(
             title: "Partition layout not current",
-            message: "The board's partition table is not this app's \(family) layout. "
+            message: "The device's partition table is not this app's \(family) layout. "
                 + "Update its firmware over USB first, then write its game data. "
                 + "Nothing was written.")
     }
@@ -462,11 +462,11 @@ public enum GameStore {
         public var errorDescription: String? {
             switch self {
             case .doesNotFit(let needed, let usable):
-                return "The selection needs \(GameStore.byteText(needed)) but the board's game "
+                return "The selection needs \(GameStore.byteText(needed)) but the device's game "
                     + "data area holds \(GameStore.byteText(usable)). Uncheck something."
             case .fragmented(let name):
-                return "\(name) does not fit between the files that stay on the board. "
-                    + "Check every file on the board so the app can rewrite them all."
+                return "\(name) does not fit between the files that stay on the device. "
+                    + "Check every file on the device so the app can rewrite them all."
             case .invalid(let why):
                 return why
             }
@@ -505,7 +505,7 @@ public enum GameStore {
             if let entry = onBoard.first(where: { file.matches($0) }) {
                 inPlace[index] = entry
             } else if file.boardOnly {
-                return .failure(.invalid("\(file.name) is not on the board to keep."))
+            return .failure(.invalid("\(file.name) is not on the device to keep."))
             }
         }
         // Unless pak0.pak is to be written and a file the app could move holds
@@ -562,12 +562,12 @@ public enum GameStore {
     public static func selectionProblem(_ files: [File]) -> String? {
         let doom = files.filter { $0.kind == .doomWad }
         if doom.count > maxDoomWads {
-            return "The board's menu lists at most \(maxDoomWads) extra WADs; \(doom.count) "
+            return "The device's menu lists at most \(maxDoomWads) extra WADs; \(doom.count) "
                 + "are checked."
         }
         let names = doom.map(\.name)
         if let twice = names.first(where: { name in names.filter { $0 == name }.count > 1 }) {
-            return "Two checked WADs are both named \(twice), and the board tells them apart "
+            return "Two checked WADs are both named \(twice), and the device tells them apart "
                 + "by name. Uncheck one of them."
         }
         let slots = files.filter { $0.kind == .quakePak }.map(\.slot)
@@ -582,7 +582,7 @@ public enum GameStore {
             }
         }
         if files.count > maxEntries {
-            return "The board's game store holds at most \(maxEntries) files."
+            return "The device's game store holds at most \(maxEntries) files."
         }
         return nil
     }

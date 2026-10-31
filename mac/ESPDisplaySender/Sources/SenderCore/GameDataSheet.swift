@@ -2,6 +2,26 @@ import AppKit
 import SenderProtocol
 import SwiftUI
 
+enum GameDataWriteAvailability {
+    static func unavailableReason(
+        isBusy: Bool, hasSelectedFiles: Bool, filesFit: Bool, usbConnected: Bool
+    ) -> String? {
+        if isBusy {
+            return "Finish the current task before writing."
+        }
+        if !hasSelectedFiles {
+            return "Select at least one game file to write."
+        }
+        if !filesFit {
+            return "The selected game files do not fit on this device."
+        }
+        if !usbConnected {
+            return "Connect this device over USB to write game data."
+        }
+        return nil
+    }
+}
+
 /// The Firmware section's "Games data" row: the button that opens
 /// `GameDataSheet`, and the reason under it when it cannot proceed.
 ///
@@ -80,7 +100,7 @@ struct GamesDataRow: View {
 struct GameDataSheet: View {
     @ObservedObject var manager: PanelManager
     @Environment(\.dismiss) private var dismiss
-    /// Resolved again after a restart, which renumbers the board's USB device.
+    /// Resolved again after a restart, which can renumber the USB device.
     @State private var target: PanelManager.FirmwareUpdateTarget
     let quakeOffered: Bool
     private let cache: GameDataCache?
@@ -128,45 +148,45 @@ struct GameDataSheet: View {
     }
 
     var body: some View {
-        Form {
-            Section("Device") {
-                LabeledContent("Name", value: target.displayName)
-                LabeledContent("Chip", value: target.chip ?? "Not reported")
-                LabeledContent("USB device") {
-                    Text(target.usbDevice?.path ?? "Not connected")
-                        .monospaced()
-                        .textSelection(.enabled)
+        VStack(spacing: 0) {
+            Form {
+                Section("Device") {
+                    LabeledContent("Name", value: target.displayName)
+                    LabeledContent("Chip", value: target.chip ?? "Not reported")
+                    LabeledContent("USB device") {
+                        Text(target.usbDevice?.path ?? "Not connected")
+                            .monospaced()
+                            .textSelection(.enabled)
+                    }
                 }
-            }
-            Section("Game data") {
-                gameRows(.doomWad)
-                if quakeOffered { gameRows(.quakePak) }
-                if let chooseFailure {
-                    Text(chooseFailure)
+                Section("Game data") {
+                    gameRows(.doomWad)
+                    if quakeOffered { gameRows(.quakePak) }
+                    if let chooseFailure {
+                        Text(chooseFailure)
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    actionsRow
+                }
+                spaceSection
+                Section("Requirements") {
+                    Text(requirementText)
                         .font(.callout)
-                        .foregroundStyle(.orange)
-                        .textSelection(.enabled)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                actionsRow
-            }
-            spaceSection
-            Section("Requirements") {
-                Text(requirementText)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !usbFlash.session.transcript.entries.isEmpty {
-                Section("Details") {
-                    UsbFlashTranscriptView(session: usbFlash.session)
+                if !usbFlash.session.transcript.entries.isEmpty {
+                    Section("Details") {
+                        UsbFlashTranscriptView(session: usbFlash.session)
+                    }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .textSelection(.enabled)
-        .labeledContentStyle(.labelColumn)
-        .safeAreaInset(edge: .bottom) {
+            .formStyle(.grouped)
+            .textSelection(.enabled)
+            .labeledContentStyle(.labelColumn)
             actionBar.textSelection(.enabled)
         }
         .frame(width: 560, height: 760)
@@ -182,8 +202,8 @@ struct GameDataSheet: View {
             Button("Write") { startWrite() }
         } message: {
             Text("The checked games' files are written over USB. Files already on the "
-                + "board stay where they are unless their row is unchecked or a file of the "
-                + "same name replaces them. The board restarts a few times; its firmware, "
+                + "device stay where they are unless their row is unchecked or a file of the "
+                + "same name replaces them. The device restarts a few times; its firmware, "
                 + "settings and bundled doom1.wad are not touched.")
         }
     }
@@ -233,13 +253,10 @@ struct GameDataSheet: View {
     private func gameNote(_ kind: GameStore.Kind) -> String {
         switch kind {
         case .doomWad:
-            return "The shareware doom1.wad ships with the firmware, in its own "
-                + "\(GameStore.byteText(GameData.doomWadPartitionBytes)) doom_wad partition, "
-                + "and is in the boot menu as DOOM. Each WAD added here is a menu row of its "
-                + "own, named for its file."
+            return "doom1.wad comes with the firmware. Each WAD added here gets its own "
+                + "boot-menu entry."
         case .quakePak:
-            return "Quake reads id1/pak0.pak, then pak1.pak if there is one. Download "
-                + "fetches the shareware pak0.pak."
+            return "Quake uses id1/pak0.pak. Download fetches the shareware file."
         }
     }
 
@@ -287,11 +304,11 @@ struct GameDataSheet: View {
         case .board: break
         }
         if board == nil {
-            parts.append("board not checked yet")
+            parts.append("device not checked yet")
         } else if GameDataSelection.isOnBoard(item, contents: board?.contents) {
-            parts.append("on the board")
+            parts.append("on the device")
         } else {
-            parts.append("not on the board")
+            parts.append("not on the device")
         }
         return parts.joined(separator: " · ")
     }
@@ -303,9 +320,9 @@ struct GameDataSheet: View {
                     .disabled(isBusy || !canDownload)
                     .help("Fetch the shareware data for the checked games into this Mac's "
                         + "cache, from the mirrors tools/fetch_game_data.sh uses")
-                Button("Check Board") { startBoardRead() }
+                Button("Check Device") { startBoardRead() }
                     .disabled(isBusy || target.usbDevice == nil)
-                    .help("Read which game files the board holds, over USB. The board "
+                    .help("Read which game files the device holds, over USB. The device "
                         + "restarts while it is read.")
                 if isReadingBoard {
                     ProgressView().controlSize(.small)
@@ -349,7 +366,13 @@ struct GameDataSheet: View {
 
     private var spaceSection: some View {
         Section("Space") {
-            LabeledContent("On the board") {
+            if let problem = space.problem {
+                Text(problem)
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            LabeledContent("On the device") {
                 VStack(alignment: .leading, spacing: 4) {
                     if let usable = usableBytes {
                         Text("\(GameStore.byteText(space.neededBytes)) of "
@@ -362,13 +385,7 @@ struct GameDataSheet: View {
                     } else {
                         Text("\(GameStore.byteText(space.neededBytes)) selected. An S3's game "
                             + "data area is the flash past its firmware: 18 MB on a 32 MB "
-                            + "board, 8 MB on a 16 MB one. Check Board reads which.")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let problem = space.problem {
-                        Text(problem)
-                            .foregroundStyle(.red)
-                            .textSelection(.enabled)
+                            + "device, 8 MB on a 16 MB one. Check Device reads which.")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -382,13 +399,8 @@ struct GameDataSheet: View {
     }
 
     private var requirementText: String {
-        "Everything is written over USB, after the board's hardware ID, chip and MAC "
-            + "are re-verified, into the flash Quake's data has always used: the P4's "
-            + "quake_pak partition, or an S3's flash past its firmware (16 MB of flash or "
-            + "more). Firmware, settings and the bundled doom1.wad are not touched. The "
-            + "board's boot menu lists each added WAD, and QUAKE, on firmware that reads "
-            + "the game store; update the firmware first if it does not. Older firmware "
-            + "still finds pak0.pak, which goes first whenever it can."
+        "Writes over USB after re-verifying this device's hardware ID, chip and MAC. "
+            + "Firmware, settings and the bundled doom1.wad stay unchanged."
     }
 
     // MARK: action bar
@@ -402,6 +414,12 @@ struct GameDataSheet: View {
 
     private var actionBar: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let reason = writeUnavailableReason, !isWriting, space.problem == nil {
+                Text(reason)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 10) {
                 if !isBusy || isRestartingBoard, let port = restartPort {
                     RestartFromFlashingModeButton(
@@ -449,7 +467,15 @@ struct GameDataSheet: View {
     }
 
     private var canWrite: Bool {
-        !isBusy && selection.hasCheckedGame && space.fits && target.usbDevice != nil
+        writeUnavailableReason == nil
+    }
+
+    private var writeUnavailableReason: String? {
+        GameDataWriteAvailability.unavailableReason(
+            isBusy: isBusy,
+            hasSelectedFiles: selection.hasCheckedGame,
+            filesFit: space.fits,
+            usbConnected: target.usbDevice != nil)
     }
 
     private var isWaitingForBoard: Bool {

@@ -41,9 +41,9 @@ extension PanelManager {
            !(GeneratedBoardCatalog.expected[family.key]?.profiles ?? [])
                .contains(carrier ?? "") {
             return .failure(WifiConfigUI.ConfigFailure(
-                title: "Choose the board first",
+                title: "Choose the device first",
                 message: "\(family.displayName) images drive the screen pins of "
-                    + "whatever board they land on, so name which board this is "
+                    + "whatever device they land on, so name which device this is "
                     + "before anything is written."))
         }
         let regions: [UsbRescue.Region]
@@ -255,14 +255,14 @@ extension PanelManager {
                 UsbRescue.clearOverrideCommand, port: port, timeout: 3, log: log,
                 acceptInfo: false) {
                 return .failure(WifiConfigUI.ConfigFailure(
-                    title: "Could not clear the stored board override", message: reason))
+                    title: "Could not clear the stored device override", message: reason))
             }
             // The send itself cannot be interrupted; a Stop during it is
             // honoured here, and says what already happened.
             if Task.isCancelled {
                 return .failure(WifiConfigUI.ConfigFailure(
                     title: "Stopped",
-                    message: "The stored board override was cleared; the board was "
+                    message: "The stored device override was cleared; the device was "
                         + "not read again."))
             }
             guard var reread = await UsbRescuer.readRescuedBoard(
@@ -270,7 +270,7 @@ extension PanelManager {
             else {
                 return .failure(WifiConfigUI.ConfigFailure(
                     title: "The rescue image did not answer",
-                    message: "The override was cleared, but the board did not answer again."))
+                    message: "The override was cleared, but the device did not answer again."))
             }
             reread.carrier = board.carrier
             progress(.phase(.rescue(.rescued(port: reread.port))))
@@ -291,18 +291,18 @@ extension PanelManager {
         var errorDescription: String? {
             switch self {
             case .boardNotIdentified(let family, let profile, let target):
-                return "The rescue image could not identify this board (it reported "
+                return "The rescue image could not identify this device (it reported "
                     + "profile \(profile ?? "none") and target \(target ?? "none")), so "
                     + "no firmware is installed. \(family) was chosen, but the chip "
-                    + "family alone does not say which board this is."
+                    + "family alone does not say which device this is."
             case .carrierMismatch(let chosen, let reported):
                 guard let chosen else {
-                    return "No board was named for this chip family, so no firmware is "
+                    return "No device was named for this chip family, so no firmware is "
                         + "installed. The rescue image reports \(reported)."
                 }
                 return "You named \(chosen), but the rescue image reports \(reported), "
-                    + "so no firmware is installed. Check which board this is, then "
-                    + "repair it again naming that board."
+                    + "so no firmware is installed. Check which device this is, then "
+                    + "repair it again naming that device."
             }
         }
     }
@@ -359,11 +359,11 @@ extension PanelManager {
             .failure(WifiConfigUI.ConfigFailure(title: title, message: message))
         }
         guard let hardwareID = board.identity.hardwareID else {
-            return fail("Could not identify this board",
+            return fail("Could not identify this device",
                         "The rescue image did not report a hardware ID, so nothing was written.")
         }
         guard board.storedOverride == nil else {
-            return fail("Clear the stored board override first",
+            return fail("Clear the stored device override first",
                         "The real firmware would force \(board.storedOverride ?? "it") again at boot.")
         }
         guard case .ready(let releases) = BundledFirmware.load() else {
@@ -374,14 +374,14 @@ extension PanelManager {
         do {
             resolution = try Self.repairInstallSelection(for: board, releases: releases)
         } catch {
-            return fail("No firmware for this board", error.localizedDescription)
+            return fail("No firmware for this device", error.localizedDescription)
         }
         let target = resolution.canonicalTarget
         let bundle = resolution.selection.bundle
         guard let image = bundle.image(forTarget: target),
               let writes = bundle.flashPlan(forTarget: target)
         else {
-            return fail("No firmware for this board",
+            return fail("No firmware for this device",
                         "The bundled \(target) firmware has no complete USB image.")
         }
         guard case .installed(let toolPath) = EsptoolInstallation.locate() else {

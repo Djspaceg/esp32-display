@@ -491,10 +491,10 @@ final class UsbRepairModel: ObservableObject {
     /// What the sheet says before Start.
     nonisolated static func introduction(for family: UsbRescue.Family?) -> String {
         let action = family.map { "Then put it in download mode, once. " + $0.downloadModeAction }
-            ?? "Choose the chip family, and this says how to put the board in download mode."
-        return "For a board missing from the list, shown as not connected, or on USB "
+            ?? "Choose the chip family, and this says how to put the device in download mode."
+        return "For a device missing from the list, shown as not connected, or on USB "
             + "only for a moment. If its port is listed above, choose it: esptool resets "
-            + "the board over USB and nothing on it needs pressing. If it is not on USB, "
+            + "the device over USB and nothing on it needs pressing. If it is not on USB, "
             + "leave the port on \"Not on USB\" and press Start. " + action
             + " Everything after that is done over USB. Saved WiFi and name are not "
             + "erased, and other USB devices are left alone."
@@ -506,17 +506,17 @@ final class UsbRepairModel: ObservableObject {
         let port = record.usbSerial.map { " (USB serial \($0))" } ?? ""
         switch record.stage {
         case .waiting:
-            return "A recovery of an \(family) board was started, and nothing had reached "
-                + "the board yet. Resume marks the ports that have appeared since, so a "
-                + "board already in download mode can be chosen as it is."
+            return "A recovery of an \(family) device was started, and nothing had reached "
+                + "the device yet. Resume marks the ports that have appeared since, so a "
+                + "device already in download mode can be chosen as it is."
         case .caught:
-            return "esptool had reached the \(family) board\(port) and was writing the "
+            return "esptool had reached the \(family) device\(port) and was writing the "
                 + "rescue firmware. Resume writes it again."
         case .rescued:
-            return "The rescue firmware is on the \(family) board\(port); the real "
+            return "The rescue firmware is on the \(family) device\(port); the real "
                 + "firmware is not installed yet."
         case .installing:
-            return "The real firmware was being installed on the \(family) board\(port). "
+            return "The real firmware was being installed on the \(family) device\(port). "
                 + "Resume installs it again."
         }
     }
@@ -525,12 +525,12 @@ final class UsbRepairModel: ObservableObject {
     nonisolated static func headline(for stage: Stage, phase: UsbFlashPhase?) -> String {
         switch stage {
         case .choosing:
-            return "Choose the board's chip family, then press Start"
+            return "Choose the device's chip family, then press Start"
         case .catching:
             switch phase {
             case .rescue(let step): return step.title
             case nil: return UsbRescueStep.startingEsptool.title
-            default: return "Got it - leave the board as it is"
+            default: return "Got it - leave the device as it is"
             }
         case .rescued: return "Rescue firmware is on"
         case .clearing: return "Rescue firmware is on - clearing the stored override"
@@ -542,7 +542,7 @@ final class UsbRepairModel: ObservableObject {
     }
 }
 
-/// Recover a board the app cannot reach: one missing from the list, shown as
+/// Recover a device the app cannot reach: one missing from the list, shown as
 /// not connected, or on USB for a moment at a time. Shown on its own from
 /// File > Recover Board, and in place of the Add Display and Firmware Update
 /// forms in their sheets; hands back the port the recovered board answered on.
@@ -587,7 +587,7 @@ struct UsbRepairView: View {
                 UsbRepairProgressSection(model: model, monitor: model.monitor)
             }
             if model.waitsForTheBoard, let family = model.family {
-                Section("Put the board in download mode, once") {
+                Section("Put the device in download mode, once") {
                     Text(family.downloadModeAction)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Everything after this is done over USB: nothing to unplug, "
@@ -622,7 +622,7 @@ struct UsbRepairView: View {
             }
             .disabled(model.stage != .choosing)
             if model.needsCarrier {
-                Picker("Board", selection: $model.carrier) {
+                Picker("Device model", selection: $model.carrier) {
                     Text("Choose…").tag(String?.none)
                     ForEach(model.carrierChoices) { choice in
                         Text(choice.name).tag(Optional(choice.profile))
@@ -641,7 +641,7 @@ struct UsbRepairView: View {
                 }
             }
         } header: {
-            Text("Recover a board")
+            Text("Recover a device")
         } footer: {
             // Only before the run: once it starts, the progress and the board
             // it found need the room.
@@ -668,9 +668,9 @@ struct UsbRepairView: View {
         Section("An earlier recovery stopped") {
             Text(UsbRepairModel.resumeSummary(for: record))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Resume finds the board on USB by its serial number and goes on from "
-                + "there; nothing on the board needs touching while it is on USB. "
-                + "Discard forgets it and leaves the board as it is.")
+            Text("Resume finds the device on USB by its serial number and goes on from "
+                + "there; nothing on the device needs touching while it is on USB. "
+                + "Discard forgets it and leaves the device as it is.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -679,19 +679,19 @@ struct UsbRepairView: View {
 
     @ViewBuilder
     private func boardSection(_ board: UsbRescuer.RescuedBoard) -> some View {
-        Section("Board") {
+        Section("Device") {
             LabeledContent("USB device", value: board.port)
-            LabeledContent("Board", value: [board.identity.board, board.identity.target]
+            LabeledContent("Model", value: [board.identity.board, board.identity.target]
                 .compactMap { $0 }.joined(separator: " · "))
             LabeledContent("Chip", value: board.identity.chip ?? "Not reported")
             LabeledContent("Hardware ID", value: board.identity.hardwareID ?? "Not reported")
             if let forced = board.storedOverride {
-                Label("Stored board override: \(forced)", systemImage: "exclamationmark.triangle.fill")
+                Label("Stored device override: \(forced)", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.orange)
                 Text("The real firmware forces this profile again at boot, which may be "
                     + "what turned its USB off. Clear it before installing; nothing else "
-                    + "saved on the board is changed.")
+                    + "saved on the device is changed.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let offer = model.installOffer {
@@ -714,7 +714,7 @@ struct UsbRepairView: View {
             .disabled(model.isRunning)
             if case .resumable = model.stage {
                 Button("Discard") { model.discard() }
-                    .help("Forget the stopped recovery; the board is left as it is")
+                    .help("Forget the stopped recovery; the device is left as it is")
             }
             Spacer()
             if model.isRunning {
@@ -780,7 +780,7 @@ private struct UsbRepairProgressSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if case .installed(let port) = model.stage {
-                Text("The board answered on \(port) with the real firmware. Its saved "
+                Text("The device answered on \(port) with the real firmware. Its saved "
                     + "WiFi and name were kept.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)

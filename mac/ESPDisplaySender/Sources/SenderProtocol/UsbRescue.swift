@@ -50,7 +50,7 @@ public enum UsbRescue {
     /// The repair failure for a board whose flash storage gives no ID, and
     /// what to do about it.
     public static let storageFailureTitle = "The board's storage isn't answering"
-    public static let storageFailureNextAction = "Check the board's power or battery, "
+    public static let storageFailureNextAction = "Check the device's power or battery, "
         + "then press Start again. Nothing was written."
     /// How long the read-only `flash-id` after a failed write may take.
     public static let flashProbeTimeout = 30.0
@@ -466,15 +466,15 @@ public enum UsbRescueStep: Equatable, Sendable {
         case .startingEsptool:
             return "Starting esptool"
         case .plugIn:
-            return "Waiting for the board"
+            return "Waiting for the device"
         case .missed:
-            return "The board dropped off before esptool reached it"
+            return "The device disconnected before esptool reached it"
         case .seenWhileStarting:
-            return "Board seen - esptool is almost ready"
+            return "Device seen - esptool is almost ready"
         case .caught:
-            return "Got it - leave the board as it is"
+            return "Got it - leave the device as it is"
         case .couldNotConnect:
-            return "Could not reach the board"
+            return "Could not reach the device"
         case .tooManyPorts:
             return "More than one new USB device appeared"
         case .severalRestarting:
@@ -489,46 +489,46 @@ public enum UsbRescueStep: Equatable, Sendable {
         switch self {
         case .startingEsptool: return "Starting esptool"
         case .plugIn, .missed, .seenWhileStarting, .tooManyPorts, .severalRestarting:
-            return "Waiting for the board"
-        case .caught: return "Resetting the board into download mode"
-        case .couldNotConnect: return "Connecting to the board"
-        case .rescued, .readingBoard: return "Reading the repaired board"
+            return "Waiting for the device"
+        case .caught: return "Resetting the device into download mode"
+        case .couldNotConnect: return "Connecting to the device"
+        case .rescued, .readingBoard: return "Reading the repaired device"
         }
     }
 
     public var detail: String? {
         switch self {
         case .startingEsptool:
-            return "This takes a few seconds. The board can be put in download mode "
+            return "This takes a few seconds. The device can be put in download mode "
                 + "now; esptool reaches it as soon as it is ready."
         case .plugIn:
-            return "esptool is ready and reaches the board the moment it is in "
+            return "esptool is ready and reaches the device the moment it is in "
                 + "download mode."
         case .missed(let ready):
             return ready
-                ? "esptool is waiting again, and takes the board as soon as it is back."
+                ? "esptool is waiting again, and takes the device as soon as it is back."
                 : "esptool is starting again."
         case .seenWhileStarting(let port):
-            return "Board seen on \(port); esptool reaches it in a moment."
+            return "Device seen on \(port); esptool reaches it in a moment."
         case .caught(let port):
-            return "Board seen on \(port); resetting it into download mode."
+            return "Device seen on \(port); resetting it into download mode."
         case .couldNotConnect(let port, let family):
             return "esptool gave up on \(port): it did not connect within "
                 + "\(Int(UsbRescue.connectTimeout)) s, or its writes kept failing. Is it "
-                + "an ESP32-\(family.uppercased()) board?"
+                + "an ESP32-\(family.uppercased()) device?"
         case .tooManyPorts(let ports):
             return "\(ports.count) new USB serial devices appeared "
                 + "(\(ports.joined(separator: ", "))); none of them is touched. Choose "
-                + "the board's port to go on."
+                + "the device's port to go on."
         case .severalRestarting(let ports):
             return "\(ports.count) USB devices attached at Start keep restarting "
                 + "(\(ports.joined(separator: ", "))); none of them is touched. Choose "
-                + "the board's port to go on."
+                + "the device's port to go on."
         case .rescued(let port):
-            return "The board is running the rescue image on \(port); its USB now "
+            return "The device is running the rescue image on \(port); its USB now "
                 + "stays on. Install the real firmware to finish."
         case .readingBoard(let port):
-            return "Asking the rescue image on \(port) which board it found."
+            return "Asking the rescue image on \(port) which device it found."
         }
     }
 }

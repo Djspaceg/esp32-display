@@ -90,7 +90,9 @@ final class UsbRepairCaptureTests: XCTestCase {
     }
 
     private func capture<V: View>(_ view: V, to directory: URL, name: String) throws {
-        let host = NSHostingView(rootView: view.frame(width: 560, height: 620))
+        let host = NSHostingView(rootView: view
+            .frame(width: 560, height: 620)
+            .environment(\.glassRendersOpaque, true))
         host.frame = NSRect(x: 0, y: 0, width: 560, height: 620)
         let window = NSWindow(
             contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)

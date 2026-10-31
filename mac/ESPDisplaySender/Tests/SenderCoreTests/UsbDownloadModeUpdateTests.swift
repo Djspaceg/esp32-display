@@ -156,10 +156,10 @@ final class UsbDownloadModeUpdateTests: XCTestCase {
         XCTAssertEqual(wrongChip?.title, "No firmware here for this chip")
         let tooSmall = failure(PanelManager.downloadModeImage(
             in: s3, for: identity("esp32s3", flash: 4 << 20), family: nil, profile: nil))
-        XCTAssertEqual(tooSmall?.title, "This firmware does not fit this board")
+        XCTAssertEqual(tooSmall?.title, "This firmware does not fit this device")
         let unsupported = failure(PanelManager.downloadModeImage(
             in: s3, for: identity("esp32s3"), family: nil, profile: "jd9853"))
-        XCTAssertEqual(unsupported?.title, "This firmware version does not support this board")
+        XCTAssertEqual(unsupported?.title, "This firmware version does not support this device")
         for refusal in [wrongChip, tooSmall, unsupported] {
             XCTAssertTrue(refusal?.message.hasSuffix("Nothing was written.") == true,
                           refusal?.message ?? "nil")
@@ -176,7 +176,7 @@ final class UsbDownloadModeUpdateTests: XCTestCase {
         guard case .failure(let failure) = unnamed else {
             return XCTFail("a P4 was written without its board named")
         }
-        XCTAssertEqual(failure.title, "Choose which board this is")
+        XCTAssertEqual(failure.title, "Choose which device this is")
         XCTAssertEqual(try? PanelManager.downloadModeImage(
             in: p4, for: identity("esp32p4", flash: 32 << 20), family: "p4",
             profile: "jd9365-4c").get(), "p4")
@@ -259,23 +259,23 @@ final class UsbDownloadModeUpdateTests: XCTestCase {
         XCTAssertEqual(title(pick([Self.legacyS3085])), "Choose the firmware family")
         XCTAssertEqual(try? pick([Self.legacyS3085], family: "s3-085").get(), "s3-085")
         XCTAssertEqual(title(pick([Self.legacyS3085], family: "s3-154")),
-                       "This firmware has nothing for this board's family")
+                       "This firmware has nothing for this device's family")
         // Named by its target but recorded as another board: refused.
         XCTAssertEqual(title(pick([Self.legacyS3085], family: "s3-085", profile: "st7789-154")),
-                       "This firmware version does not support this board")
+                       "This firmware version does not support this device")
         // A universal family name never lands on a one-board image.
         XCTAssertEqual(title(pick([Self.legacyS3085], family: "s3")),
-                       "This firmware has nothing for this board's family")
+                       "This firmware has nothing for this device's family")
     }
 
     /// The 4B-only image is a carrier image under its legacy name too: a 4C
     /// is refused and a board nobody named is asked for.
     func testALegacyP4ImageKeepsTheCarrierRule() {
         XCTAssertEqual(title(pick([Self.legacyP44B], chip: "esp32p4", family: "p4-4b")),
-                       "Choose which board this is")
+                       "Choose which device this is")
         XCTAssertEqual(title(pick([Self.legacyP44B], chip: "esp32p4", family: "p4-4b",
                                   profile: "jd9365-4c")),
-                       "This firmware version does not support this board")
+                       "This firmware version does not support this device")
         XCTAssertEqual(try? pick([Self.legacyP44B], chip: "esp32p4", family: "p4-4b",
                                  profile: "st7703-4b").get(), "p4-4b")
         XCTAssertTrue(Self.legacyP44B.drivesCarrierPins)

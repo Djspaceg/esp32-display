@@ -370,7 +370,7 @@ final class UsbRecoveryTests: XCTestCase {
         // The item's target is weak, so the controller is kept for the test.
         let controller = MainMenuController()
         let menu = controller.fileMenuForTesting()
-        let item = try XCTUnwrap(menu.items.first { $0.title == "Recover Board\u{2026}" })
+        let item = try XCTUnwrap(menu.items.first { $0.title == "Recover Device\u{2026}" })
         XCTAssertTrue(item.target === controller)
         let posted = expectation(forNotification: .espDisplayRecoverBoard, object: nil)
         _ = controller.perform(item.action, with: item)

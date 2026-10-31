@@ -89,7 +89,9 @@ final class GameDataCaptureTests: XCTestCase {
 
     private func capture<V: View>(_ view: V, to directory: URL, name: String) throws {
         let size = NSSize(width: 560, height: 760)
-        let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+        let host = NSHostingView(rootView: view
+            .frame(width: size.width, height: size.height)
+            .environment(\.glassRendersOpaque, true))
         host.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(
             contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)

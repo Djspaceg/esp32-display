@@ -409,11 +409,8 @@ private struct PermissionsSettingsPane: View {
             } header: {
                 Text("Mac Access")
             } footer: {
-                Text("The first available request runs one at a time after an "
-                    + "install or re-sign. A row stays here until macOS reports "
-                + "that this copy of the app can use the feature. Checking "
-                + "means macOS has not reported a result yet, not that access "
-                + "is missing.")
+                Text("Requests run one at a time. Checking means macOS has not returned "
+                    + "a result yet.")
             }
         }
         .onAppear {
@@ -518,7 +515,7 @@ private struct StreamingSettingsPane: View {
             } header: {
                 Text("Frame Rate")
             } footer: {
-                Text("The device's SPI bus and WiFi link set the real ceiling, not the Mac. Changing this restarts capture.")
+                Text("Changing this restarts capture. The device and WiFi set the real limit.")
             }
 
             Section {
@@ -552,7 +549,7 @@ private struct StreamingSettingsPane: View {
             } header: {
                 Text("Pacing")
             } footer: {
-                Text("Sleep between packet chunks. Longer means fewer frames dropped by the device and a lower peak rate. Automatic tuning follows the device's reported drop rate.")
+                Text("Longer pacing can reduce dropped frames at a lower peak rate. Automatic follows device reports.")
             }
 
             Section {
@@ -569,7 +566,7 @@ private struct StreamingSettingsPane: View {
             } header: {
                 Text("Tile quality")
             } footer: {
-                Text("Devices streaming the tile protocol can compress busy regions 4:1 with slight loss, like a high-quality JPEG. Automatic keeps flat colors and gradients pixel-perfect and compresses only textured content; Aggressive compresses whenever it is smaller; Lossless never does, trading frame rate on photos and video. Other devices are unaffected.")
+                Text("For compatible devices: Automatic preserves flat colors; Aggressive favors frame rate; Lossless preserves every pixel.")
             }
 
             Section {

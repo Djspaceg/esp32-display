@@ -52,7 +52,7 @@ extension PanelManager {
             // The board runs these itself; one reaching here means its copy of
             // the map is behind, which the next EINP corrects.
             print("[\(serviceName)] touch \(touch.gesture) -> \(function) is the "
-                + "board's; its map is out of date")
+                + "device's; its map is out of date")
             return
         }
         // Logged because a gesture is otherwise untraceable: if the mapping or

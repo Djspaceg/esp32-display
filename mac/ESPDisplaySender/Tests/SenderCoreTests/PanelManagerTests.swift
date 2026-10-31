@@ -464,7 +464,7 @@ final class PanelManagerTests: XCTestCase {
         XCTAssertEqual(
             manager.controlUnavailableReason(
                 panel.serviceName, capability: .power),
-            "USB is connected, but the app has not verified this board's "
+            "USB is connected, but the app has not verified this device's "
                 + "hardware ID yet.")
     }
 

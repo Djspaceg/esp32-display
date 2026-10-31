@@ -346,15 +346,15 @@ extension PanelManager {
         persistIfNeeded(force: true)
 
         let wrote = request.mode == .flashAndConfigure
-            ? "\(request.bundle?.firmwareVersion ?? "the firmware") is on the board and it "
-            : "The board "
+            ? "\(request.bundle?.firmwareVersion ?? "the firmware") is on the device and it "
+            : "The device "
         let named = request.name.isEmpty
             ? ""
             : " It is called \"\(WifiConfigUI.normalizedDeviceName(request.name))\"."
         operationOutcome = .success(
-            request.mode == .flashAndConfigure ? "Board set up" : "WiFi saved",
+            request.mode == .flashAndConfigure ? "Device set up" : "WiFi saved",
             wrote + "is joining \"\(request.ssid)\". Its record is now in the "
-                + "sidebar and becomes Online when the board announces itself, "
+                + "sidebar and becomes Online when the device announces itself, "
                 + "which takes a few seconds." + named)
         return true
     }

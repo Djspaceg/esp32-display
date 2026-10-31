@@ -230,7 +230,7 @@ final class UsbOnboardingTests: XCTestCase {
         let plan = UsbOnboardingPlan.make(request)
         XCTAssertEqual(plan.action, .detectChip)
         XCTAssertFalse(plan.canStart)
-        XCTAssertTrue(plan.detail.contains("read off the board"))
+        XCTAssertTrue(plan.detail.contains("read off the device"))
     }
 
     /// Read and failed IS different: something is wrong with the board, the cable
@@ -244,7 +244,7 @@ final class UsbOnboardingTests: XCTestCase {
         XCTAssertTrue(plan.detail.contains("no serial data received"))
         // Never a dead end: an unreadable board can still be flashed through
         // its own bootloader from Repair, for the board the user names.
-        XCTAssertTrue(plan.detail.contains("Repair a Board"))
+        XCTAssertTrue(plan.detail.contains("Repair a Device"))
     }
 
     // MARK: - definite contradictions refuse

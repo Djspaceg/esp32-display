@@ -29,9 +29,9 @@ public enum UsbFlashPhase: Equatable, Sendable {
     public var title: String {
         switch self {
         case .findingBoard:
-            return "Finding the board"
+            return "Finding the device"
         case .enteringDownloadMode:
-            return "Putting the board in download mode"
+            return "Putting the device in download mode"
         case .erasing:
             return "Erasing the flash"
         case .writing(let part):
@@ -39,9 +39,9 @@ public enum UsbFlashPhase: Equatable, Sendable {
         case .verifying(let part):
             return "Verifying \(part.partName) (part \(part.index) of \(part.count))"
         case .restarting:
-            return "Restarting the board"
+            return "Restarting the device"
         case .waitingForBoard:
-            return "Waiting for the board to answer"
+            return "Waiting for the device to answer"
         case .configuring(let label):
             return label
         case .rescue(let step):
@@ -241,11 +241,11 @@ public struct SettleWait: Equatable, Sendable {
     public var waitingFor: String {
         switch target {
         case .reappear(let port):
-            return "the board's USB serial device to come back (it was \(port))"
+            return "the device's USB serial connection to come back (it was \(port))"
         case .answer(let port):
             return "the firmware on \(port) to answer over USB"
         case .identify(let ports):
-            return "one of \(ports.count) USB serial devices to report this board's ID"
+            return "one of \(ports.count) USB serial devices to report this device's ID"
         }
     }
 
@@ -396,7 +396,7 @@ public struct UsbFlashSession: Equatable, Sendable {
         // bundle for another chip - as much as a board that is not answering.
         let step: String
         switch phase {
-        case .findingBoard, nil: step = "Checking the board before writing"
+        case .findingBoard, nil: step = "Checking the device before writing"
         case .rescue(let rescue)?: step = rescue.activity
         case let phase?: step = phase.title
         }
@@ -427,11 +427,11 @@ public struct UsbFlashSession: Equatable, Sendable {
         switch phase {
         case .findingBoard, nil:
             return "Nothing was written. Fix what the message says and try again; "
-                + "if the board is not answering, check that it is on and on a data "
+                + "if the device is not answering, check that it is on and on a data "
                 + "cable (not a charge-only one), restart it with its power or reset "
                 + "button, and press Refresh."
         case .enteringDownloadMode:
-            return "Hold the board's BOOT button while plugging it in (or hold BOOT "
+            return "Hold the device's BOOT button while plugging it in (or hold BOOT "
                 + "and tap RESET), release it, then try again."
         case .erasing, .writing, .verifying:
             return "Try again: rewriting is safe. If it stops at the same place, "
@@ -445,7 +445,7 @@ public struct UsbFlashSession: Equatable, Sendable {
             case .configureOnly:
                 return SerialSettlePolicy.resendWifiOnly
             case .update, .repair:
-                return "The write is done. Restart the board with its power or reset "
+                return "The write is done. Restart the device with its power or reset "
                     + "button; it should answer within a minute."
             }
         case .rescue:
@@ -456,7 +456,7 @@ public struct UsbFlashSession: Equatable, Sendable {
             return SerialSettlePolicy.resendWifiOnly
         case .configuring:
             return "To resend the settings, choose \"Set up WiFi only\" and press "
-                + "Set Up WiFi: if the board is not answering, the app restarts it "
+                + "Set Up WiFi: if the device is not answering, the app restarts it "
                 + "over USB before sending anything."
         }
     }
@@ -467,8 +467,8 @@ public struct UsbFlashSession: Equatable, Sendable {
     private var repairNextAction: String {
         switch phase {
         case .rescue(.rescued), .rescue(.readingBoard):
-            return "The rescue firmware is on the board and keeps its USB up. Press "
-                + "Resume: the app finds the board again by itself."
+            return "The rescue firmware is on the device and keeps its USB up. Press "
+                + "Resume: the app finds the device again by itself."
         case .rescue, nil:
             return "Check the chip family and the cable, then press Resume, or Start "
                 + "Over when Resume is not offered. "
@@ -476,8 +476,8 @@ public struct UsbFlashSession: Equatable, Sendable {
                 + "write again."
         case .findingBoard, .enteringDownloadMode, .erasing, .writing, .verifying,
              .restarting, .waitingForBoard, .configuring:
-            return "Press Resume: the app finds the board on USB and esptool resets "
-                + "it there; nothing on the board needs touching. Rewriting is safe."
+            return "Press Resume: the app finds the device on USB and esptool resets "
+                + "it there; nothing on the device needs touching. Rewriting is safe."
         }
     }
 }

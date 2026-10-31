@@ -487,7 +487,7 @@ extension PanelManager {
                 "The partition table changed",
                 "The partition table on \(board.path) changed while game data was being "
                     + "written, so the board's firmware may no longer start.")
-            outcome.nextAction = "Update the board's firmware over USB, which rewrites its "
+            outcome.nextAction = "Update the device's firmware over USB, which rewrites its "
                 + "partition table, before writing game data again."
             return outcome
         case .stop(let failure):

@@ -517,18 +517,18 @@ enum WifiConfigUI {
             if preferredMismatch, let preferredPort {
                 return .failure(ConfigFailure(
                     title: "Assigned USB device mismatch",
-                    message: "The USB device at \(preferredPort) is not this board."))
+                    message: "The USB device at \(preferredPort) is not this device."))
             }
             return .failure(ConfigFailure(
-                title: "No board found",
-                message: "Connect the board to this Mac with a USB cable, then try again."))
+                title: "No device found",
+                message: "Connect the device to this Mac with a USB cable, then try again."))
         }
 
         if preferredPort == nil, expectedHardwareID == nil,
            expectedName?.isEmpty != false, candidates.count > 1 {
             return .failure(ConfigFailure(
                 title: "Select a USB device",
-                message: "More than one USB serial device is connected. Select a board in the manager and assign its USB device under Connection."))
+                message: "More than one USB serial device is connected. Select a device in the manager and assign its USB device under Connection."))
         }
 
         let timeout: TimeInterval = preferredPort == nil && candidates.count == 1 ? 3 : 2
@@ -543,11 +543,11 @@ enum WifiConfigUI {
             if let expectedHardwareID {
                 return .failure(ConfigFailure(
                     title: "USB device is ambiguous",
-                    message: "More than one USB device reports hardware ID \"\(expectedHardwareID)\". Assign the correct USB device under Connection before changing the board."))
+                    message: "More than one USB device reports hardware ID \"\(expectedHardwareID)\". Assign the correct USB device under Connection before changing the device."))
             }
             return .failure(ConfigFailure(
                 title: "USB device is ambiguous",
-                message: "More than one USB device reports the name \"\(expectedName ?? "")\". Assign the correct port under Connection before changing the board."))
+                message: "More than one USB device reports the name \"\(expectedName ?? "")\". Assign the correct USB device under Connection before changing the device."))
         }
 
         if preferredPort == nil, candidates.count == 1,
@@ -556,7 +556,7 @@ enum WifiConfigUI {
            expectedHardwareID == nil {
             return .failure(ConfigFailure(
                 title: "USB device mismatch",
-                message: "The connected USB device at \(candidates[0]) reports \"\(identity.name)\", not \"\(expectedName)\". Assign the correct port under Connection before changing the board."))
+                message: "The connected USB device at \(candidates[0]) reports \"\(identity.name)\", not \"\(expectedName)\". Assign the correct USB device under Connection before changing the device."))
         }
         if preferredPort == nil, candidates.count == 1,
            case .unavailable(let reason) = checked(candidates[0], timeout: timeout) {
@@ -567,12 +567,12 @@ enum WifiConfigUI {
 
         if let expectedHardwareID {
             return .failure(ConfigFailure(
-                title: "Board not found",
-                message: "No connected USB device reports hardware ID \"\(expectedHardwareID)\". Check that the board is connected by USB and turned on, then try again."))
+                title: "Device not found",
+                message: "No connected USB device reports hardware ID \"\(expectedHardwareID)\". Check that the device is connected by USB and turned on, then try again."))
         }
         return .failure(ConfigFailure(
-            title: "Board not found",
-            message: "No connected USB device reports the name \"\(expectedName ?? "")\". Assign its port under Connection, or check that the board is connected by USB and turned on, then try again."))
+            title: "Device not found",
+            message: "No connected USB device reports the name \"\(expectedName ?? "")\". Assign its USB device under Connection, or check that the device is connected by USB and turned on, then try again."))
     }
 
     // MARK: direct manager actions

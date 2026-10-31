@@ -115,7 +115,7 @@ final class GameStoreTests: XCTestCase {
     func testThePreGameSavesTablesAreStaleLayouts() throws {
         let stale = GameStore.AreaResult.refuse(
             title: "Partition layout not current",
-            message: "The board's partition table is not this app's P4 layout. "
+            message: "The device's partition table is not this app's P4 layout. "
                 + "Update its firmware over USB first, then write its game data. "
                 + "Nothing was written.")
         XCTAssertEqual(

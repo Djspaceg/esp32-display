@@ -258,7 +258,7 @@ enum UsbRescuer {
                         say("esptool could not finish on \(port); trying again.")
                     }
                 } else {
-                    say("The board dropped off before esptool reached it; esptool is "
+                    say("The device dropped off before esptool reached it; esptool is "
                         + "waiting for it again.")
                     missed = true
                     report(.missed(esptoolReady: false))
@@ -303,7 +303,7 @@ enum UsbRescuer {
                     worker.unlink()
                     linked = nil
                     missed = true
-                    say("The board dropped off before esptool reached it; esptool is "
+                    say("The device dropped off before esptool reached it; esptool is "
                         + "waiting for it again.")
                     report(.missed(esptoolReady: true))
                     noteRestartTry(current.port, chosen: chosen)
@@ -335,7 +335,7 @@ enum UsbRescuer {
                     } else if gone.contains(port), !toldIgnored.contains(port) {
                         toldIgnored.insert(port)
                         say("Ignoring \(port) for now: it was attached before the repair "
-                            + "started. If it is the board, choose it as the board's port; "
+                            + "started. If it is the device, choose it as the device's port; "
                             + "a board that keeps restarting is taken by itself.")
                     }
                 }

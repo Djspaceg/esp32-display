@@ -642,10 +642,10 @@ extension PanelManager {
             detectedChip = chip
             detectedMAC = ConfigCommands.canonicalHardwareID(mac)
         case .failed(let reason):
-            return .failure("Could not read the USB board", reason)
+            return .failure("Could not read the USB device", reason)
         case .notAttempted:
             return .failure(
-                "Could not read the USB board",
+                "Could not read the USB device",
                 "esptool did not attempt chip detection, so nothing was written.")
         }
         guard detectedMAC == expectedID else {
@@ -658,8 +658,8 @@ extension PanelManager {
            let physicalBoard = cfgBoard,
            !Self.physicalBoard(physicalBoard, isCompatibleWith: reportedTarget) {
             return .failure(
-                "USB board profile mismatch",
-                "The board reports physical board \(physicalBoard) with target "
+                "USB device profile mismatch",
+                "The device reports physical model \(physicalBoard) with target "
                     + "\(reportedTarget), which is not a supported composition. "
                     + "Nothing was written.")
         }

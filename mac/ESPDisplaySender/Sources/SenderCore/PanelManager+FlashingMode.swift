@@ -154,11 +154,11 @@ extension PanelManager {
             guard usbDevices.contains(where: { $0.path == port }) else { continue }
             if case .identified(let identity) = await probeUSBDevice(port, timeout: 2),
                ConfigCommands.canonicalHardwareID(identity.hardwareID) == expectedID {
-                return .success("The board restarted", "It is running its firmware again; "
+                return .success("The device restarted", "It is running its firmware again; "
                     + "try again.")
             }
         }
-        return .success("The board restarted", "It has not answered yet. Wait for its screen, "
+        return .success("The device restarted", "It has not answered yet. Wait for its screen, "
             + "then try again.")
     }
 

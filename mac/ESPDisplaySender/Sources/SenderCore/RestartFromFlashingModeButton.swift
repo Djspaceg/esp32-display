@@ -24,11 +24,11 @@ struct RestartFromFlashingModeButton: View {
         } label: {
             HStack(spacing: 6) {
                 if isRestarting { ProgressView().controlSize(.small) }
-                Text(isRestarting ? "Restarting the board" : "Restart the board")
+                Text(isRestarting ? "Restarting the device" : "Restart the device")
             }
         }
         .disabled(isRestarting)
-        .help("Takes the board out of flashing mode and back to its firmware. "
+        .help("Takes the device out of flashing mode and back to its firmware. "
             + "Nothing is written.")
     }
 }
