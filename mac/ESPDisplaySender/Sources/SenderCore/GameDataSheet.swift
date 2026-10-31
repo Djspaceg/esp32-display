@@ -201,10 +201,7 @@ struct GameDataSheet: View {
         ) {
             Button("Write") { startWrite() }
         } message: {
-            Text("The checked games' files are written over USB. Files already on the "
-                + "device stay where they are unless their row is unchecked or a file of the "
-                + "same name replaces them. The device restarts a few times; its firmware, "
-                + "settings and bundled doom1.wad are not touched.")
+            Text("Writing replaces game files: uncheck one to remove it; firmware and settings stay unchanged.")
         }
     }
 

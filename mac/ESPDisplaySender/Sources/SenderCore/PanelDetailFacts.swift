@@ -77,15 +77,16 @@ extension PanelManager {
     struct USBAttachment: Equatable {
         /// The device node, when one is attributed to this panel.
         var port: String?
-        /// `identified as "Desk Panel" (ID 02:00:00:12:34:56)`, or why not.
+        /// A plain-language connection state for the detail card.
         var detail: String
+        /// Technical connection details, kept out of the card but available on hover.
+        var tooltip: String?
         /// A current CFGSHOW from this path named this panel's hardware ID.
         var isVerified: Bool
 
-        /// `cu.usbmodem1101 · identified as ...`, or just the detail.
+        /// The human-facing connection state.
         var summary: String {
-            guard let port else { return detail }
-            return "\((port as NSString).lastPathComponent) · \(detail)"
+            detail
         }
     }
 
@@ -96,16 +97,21 @@ extension PanelManager {
         switch usbSerialState(for: serviceName) {
         case .verified(let device):
             return USBAttachment(
-                port: device.path, detail: Self.identifiedDetail(device),
+                port: device.path,
+                detail: "Connected by USB to \(device.displayName)",
+                tooltip: "\(device.path) · \(Self.identifiedDetail(device))",
                 isVerified: true)
         case .restarting:
             return USBAttachment(
                 port: usbUpdateDevice(for: serviceName)?.path,
-                detail: "restarting after a change", isVerified: false)
+                detail: "Restarting after a change",
+                tooltip: usbUpdateDevice(for: serviceName)?.path,
+                isVerified: false)
         case .ambiguous:
             return USBAttachment(
                 port: nil,
-                detail: "Two USB devices report this device's ID", isVerified: false)
+                detail: "Two USB devices match this device",
+                tooltip: nil, isVerified: false)
         case .absent, .mismatch, .enumeratedUnverified:
             guard let panel = panels.first(where: { $0.serviceName == serviceName }),
                   let expected = stableHardwareID(of: panel),
@@ -115,11 +121,13 @@ extension PanelManager {
                   })
             else {
                 return USBAttachment(
-                    port: nil, detail: "Not connected by USB", isVerified: false)
+                    port: nil, detail: "Not connected by USB", tooltip: nil,
+                    isVerified: false)
             }
             return USBAttachment(
                 port: device.path,
-                detail: "matched by ID, waiting for it to answer", isVerified: false)
+                detail: "Connected by USB; checking device details",
+                tooltip: device.path, isVerified: false)
         }
     }
 

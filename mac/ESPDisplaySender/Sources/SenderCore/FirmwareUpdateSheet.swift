@@ -879,10 +879,7 @@ struct FirmwareUpdateSheet: View {
         } header: {
             Text("Password")
         } footer: {
-            Text("The password set on this device with tools/espdisp.py "
-                + "set-password. Remembering it keeps it in this Mac's Keychain, "
-                + "filed under the device's hardware ID so a rename does not lose "
-                + "it.")
+            Text("Remembered passwords stay with this device after renaming.")
         }
     }
 

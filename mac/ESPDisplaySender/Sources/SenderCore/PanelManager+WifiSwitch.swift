@@ -47,14 +47,11 @@ extension PanelManager {
         }
         if let device = usbSerialPairedDevice(for: serviceName) {
             if usbPortAnswersWithoutID(device.path) {
-                return "This device answers over USB without reporting its hardware "
-                    + "ID, so it cannot be paired. Update its firmware, then unplug it "
-                    + "and plug it in again."
+                return "Update the firmware, then reconnect this USB device."
             }
             return "Connected by USB. Waiting for this device to answer."
         }
-        return "Connect this device to the Mac by USB to switch its network. "
-            + "Over WiFi the device has no command for it."
+        return "Connect this device by USB to switch networks."
     }
 
     /// Copy the saved networks to the board, then choose `ssid`'s slot, which

@@ -96,14 +96,14 @@ extension PanelManager {
                     isCancelled: { Task.isCancelled })
                 let port = try await UsbRescuer.run(
                     family: family, regions: regions, io: io, onProgress: progress)
-                progress(.log(.app, "Done. The board is running the rescue image on \(port)."))
+                progress(.log(.app, "Done. The device is running the rescue image on \(port)."))
                 guard var board = await UsbRescuer.readRescuedBoard(
                     port: port, family: family, onProgress: progress)
                 else {
                     return .failure(WifiConfigUI.ConfigFailure(
                         title: "The rescue image did not answer",
-                        message: "The rescue firmware was written to the board on \(port), "
-                            + "but it did not say which board it is on."))
+                        message: "The rescue firmware was written to the device on \(port), "
+                            + "but it did not identify itself."))
                 }
                 board.carrier = carrier
                 progress(.phase(.rescue(.rescued(port: board.port))))
@@ -403,9 +403,9 @@ extension PanelManager {
         let detection = await UsbOnboarder.detectChip(port: port, tool: tool, onProgress: progress)
         guard case .detected(let chip, let mac) = detection else {
             if case .failed(let reason) = detection {
-                return fail("Could not read the USB board", reason)
+                return fail("Could not read the USB device", reason)
             }
-            return fail("Could not read the USB board", "esptool did not read the chip.")
+            return fail("Could not read the USB device", "esptool did not read the chip.")
         }
         guard ConfigCommands.canonicalHardwareID(mac) == hardwareID, chip == image.chip else {
             return fail("USB device mismatch",
@@ -429,10 +429,10 @@ extension PanelManager {
             // The rescue image answers CFGSHOW with the same ID but never with
             // a firmware version, so a version is what proves the real one runs.
             guard settled.firmwareVersion != nil else {
-                return fail("The board is still on the rescue firmware",
+                return fail("The device is still on the rescue firmware",
                             "It answered on \(settled.port) without a firmware version.")
             }
-            progress(.log(.app, "The board answered on \(settled.port) running "
+            progress(.log(.app, "The device answered on \(settled.port) running "
                 + "\(settled.firmwareVersion ?? bundle.firmwareVersion)."))
             return .success(settled.port)
         case .failure(let failure) where failure.boardNotRecognised:
@@ -443,9 +443,9 @@ extension PanelManager {
             // which finds the board on USB and resets it there.
             progress(.log(.app, failure.message))
             return fail(failure.title,
-                        "The real firmware was written, but the board did not answer as it "
-                            + "in time. Press Install Again: the app finds the board on USB "
-                            + "and esptool resets it there; nothing on the board needs "
+                        "The real firmware was written, but the device did not answer as it "
+                            + "in time. Press Install Again: the app finds the device on USB "
+                            + "and esptool resets it there; nothing on the device needs "
                             + "touching.")
         }
     }

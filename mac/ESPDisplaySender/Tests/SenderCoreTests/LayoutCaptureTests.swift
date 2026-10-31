@@ -50,7 +50,7 @@ final class LayoutCaptureTests: XCTestCase {
         panel.capabilitiesRaw = DeviceProtocol.Capabilities.brightness
             .union(.brightnessLevel).union(.rotate).union(.flip).union(.identify)
             .union(.restart).union(.power).union(.touch).union(.idleText)
-            .union(.battery).rawValue
+            .union(.battery).union(.roundDisplay).rawValue
         panel.uptimeSeconds = 93_840
         panel.brightness = 180
         panel.source = .display("Studio Display")
@@ -64,14 +64,18 @@ final class LayoutCaptureTests: XCTestCase {
                 usbSerialPorts: ["/dev/cu.usbmodem1101"])
             manager.serialIODisabled = true
             manager.bundledFirmwareCache = .ready(releases)
-            let caps = String(format: "%08x", panel.capabilitiesRaw)
+            let reported = panels[0]
+            let caps = String(format: "%08x", reported.capabilitiesRaw)
             manager.noteUSBIdentity(
                 path: "/dev/cu.usbmodem1101",
                 identity: WifiConfigUI.usbIdentity(from:
                     "CFGINFO ssid64=U3R1ZGlvIFdpRmk= name64=RGVzayBQYW5lbA== "
                         + "id=020000123456 connected=1 ip=192.168.1.42 rssi=-52 flip=0 "
-                        + "rot=0 pwr=on board=co5300 profile=co5300 target=s3 "
-                        + "chip=esp32s3 partition=universal-8m-doom-saves-ota bat=87 ota=on "
+                        + "rot=0 pwr=on board=\(reported.profile ?? "co5300") "
+                        + "profile=\(reported.profile ?? "co5300") "
+                        + "target=\(reported.target ?? "s3") "
+                        + "chip=\(reported.chip ?? "esp32s3") "
+                        + "partition=\(reported.partition ?? "universal-8m-doom-saves-ota") bat=87 ota=on "
                         + "ssid=Studio WiFi caps=\(caps) bllevel=180 fw=1.5.0 "
                         + "src=\(Self.commit)"),
                 generation: manager.usbPathGeneration("/dev/cu.usbmodem1101"))
@@ -80,9 +84,19 @@ final class LayoutCaptureTests: XCTestCase {
 
         let live = manager([panel])
         try capture(Self.detail(live), size: .init(width: 780, height: 760),
-                    to: output, name: "1-detail-top")
-        try capture(Self.detail(live), size: .init(width: 780, height: 2300),
-                    to: output, name: "2-detail-full")
+                    to: output, name: "1-round-device-light", colorScheme: .light)
+        try capture(Self.detail(live), size: .init(width: 780, height: 760),
+                    to: output, name: "2-round-device-dark", colorScheme: .dark)
+
+        var rectangular = panel
+        rectangular.displayName = "Rectangular Device"
+        rectangular.geometry = PanelGeometry(width: 240, height: 320)
+        rectangular.capabilitiesRaw &= ~DeviceProtocol.Capabilities.roundDisplay.rawValue
+        rectangular.profile = "st7789"
+        rectangular.target = "c6"
+        rectangular.chip = "esp32c6"
+        try capture(Self.detail(manager([rectangular])), size: .init(width: 780, height: 760),
+                    to: output, name: "3-rectangular-device-light", colorScheme: .light)
 
         var off = panel
         off.manuallyOff = true
@@ -97,7 +111,7 @@ final class LayoutCaptureTests: XCTestCase {
         offManager.panels[0].manuallyOff = true
         try capture(Self.detail(offManager),
                     size: .init(width: 780, height: 760),
-                    to: output, name: "3-detail-screen-off-other-build")
+                    to: output, name: "4-other-firmware-build")
 
         let sheetManager = manager([panel])
         guard case .ready(let target) = sheetManager.firmwareUpdateReadiness("desk-panel")
@@ -114,24 +128,7 @@ final class LayoutCaptureTests: XCTestCase {
             FirmwareUpdateSheet(
                 manager: sheetManager, target: target,
                 bundledFirmware: .ready(releases), capturing: writing, isPushing: true),
-            size: .init(width: 560, height: 620), to: output, name: "4-update-writing")
-
-        let failed = UsbFlashMonitor(flow: .update)
-        failed.record(.phase(.enteringDownloadMode))
-        failed.record(.log(.esptool, "Connecting......................................"))
-        failed.record(.log(.esptool,
-            "A fatal error occurred: Failed to connect to ESP32-S3: No serial data received."))
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
-        let outcome = OperationOutcome.failure(
-            "Flashing failed",
-            "esptool could not connect to /dev/cu.usbmodem1101: No serial data received.")
-        failed.fail(outcome)
-        try capture(
-            FirmwareUpdateSheet(
-                manager: sheetManager, target: target,
-                bundledFirmware: .ready(releases), capturing: failed, isPushing: false,
-                failure: outcome),
-            size: .init(width: 560, height: 620), to: output, name: "5-update-failed")
+            size: .init(width: 560, height: 620), to: output, name: "5-update-writing")
         try capture(
             FirmwareUpdateSheet(
                 manager: sheetManager, target: target,
@@ -141,16 +138,19 @@ final class LayoutCaptureTests: XCTestCase {
     }
 
     private func capture<V: View>(
-        _ view: V, size: CGSize, to directory: URL, name: String
+        _ view: V, size: CGSize, to directory: URL, name: String,
+        colorScheme: ColorScheme = .light
     ) throws {
         let host = NSHostingView(rootView: view
             .frame(width: size.width, height: size.height)
-            .environment(\.glassRendersOpaque, true))
+            .environment(\.glassRendersOpaque, true)
+            .environment(\.colorScheme, colorScheme))
         host.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(
             contentRect: host.frame, styleMask: [.borderless],
             backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         window.contentView = host
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.6))
         host.layoutSubtreeIfNeeded()

@@ -155,12 +155,16 @@ struct SettingsView: View {
                             navigation.goBack()
                         }
                         .disabled(navigation.backStack.isEmpty)
-                        .help("Show the previous section")
+                        .help(navigation.backStack.isEmpty
+                            ? "No previous section"
+                            : "Show the previous section")
                         Button("Forward", systemImage: "chevron.right") {
                             navigation.goForward()
                         }
                         .disabled(navigation.forwardStack.isEmpty)
-                        .help("Show the next section")
+                        .help(navigation.forwardStack.isEmpty
+                            ? "No next section"
+                            : "Show the next section")
                     }
                 }
         }
@@ -409,8 +413,7 @@ private struct PermissionsSettingsPane: View {
             } header: {
                 Text("Mac Access")
             } footer: {
-                Text("Requests run one at a time. Checking means macOS has not returned "
-                    + "a result yet.")
+                Text("Checking means macOS is still responding.")
             }
         }
         .onAppear {
@@ -442,7 +445,7 @@ private struct GeneralSettingsPane: View {
             } header: {
                 Text("Device List")
             } footer: {
-                Text("The same choice as the sort button under the device list.")
+                Text("Also available below the device list.")
             }
 
             Section {
@@ -515,7 +518,7 @@ private struct StreamingSettingsPane: View {
             } header: {
                 Text("Frame Rate")
             } footer: {
-                Text("Changing this restarts capture. The device and WiFi set the real limit.")
+                Text("Changing this restarts capture.")
             }
 
             Section {
@@ -540,6 +543,9 @@ private struct StreamingSettingsPane: View {
                         .frame(maxWidth: 240)
                         .disabled(manager.settings.adaptivePacing)
                         .accessibilityLabel("Packet pacing")
+                        .help(manager.settings.adaptivePacing
+                            ? "Turn off Tune automatically to adjust pacing."
+                            : "Time between packets.")
                         Text("\(settledSpacing) µs")
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -549,7 +555,7 @@ private struct StreamingSettingsPane: View {
             } header: {
                 Text("Pacing")
             } footer: {
-                Text("Longer pacing can reduce dropped frames at a lower peak rate. Automatic follows device reports.")
+                Text("Automatic pacing follows device reports.")
             }
 
             Section {
@@ -566,7 +572,7 @@ private struct StreamingSettingsPane: View {
             } header: {
                 Text("Tile quality")
             } footer: {
-                Text("For compatible devices: Automatic preserves flat colors; Aggressive favors frame rate; Lossless preserves every pixel.")
+                Text("Balances image quality and frame rate.")
             }
 
             Section {

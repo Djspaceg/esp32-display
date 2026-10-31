@@ -310,7 +310,7 @@ final class UsbRepairModel: ObservableObject {
                 rescued(board)
             case .realFirmware(let port, let version):
                 // Flashed since by another way: there is nothing left to do.
-                monitor.record(.log(.app, "The board answered on \(port) running \(version)."))
+                monitor.record(.log(.app, "The device answered on \(port) running \(version)."))
                 stage = .installed(port: port)
                 noteInstalled()
                 release()
@@ -318,10 +318,10 @@ final class UsbRepairModel: ObservableObject {
                 // The recorded board is not the one there now; nothing is
                 // written to the one that is. The record is kept.
                 monitor.fail(.failure(WifiConfigUI.ConfigFailure(
-                    title: "Another board is on that port",
-                    message: "\(port) now answers as board \(other), not the board this "
+                    title: "Another device is on that port",
+                    message: "\(port) now answers as device \(other), not the device this "
                         + "recovery was for, so nothing was written. Put the recovered "
-                        + "board back on USB and press Resume, or Discard the recovery.")))
+                        + "device back on USB and press Resume, or Discard the recovery.")))
                 stage = .failed(nil)
             case .silent where !Task.isCancelled:
                 monitor.record(.log(.app, "\(port) did not answer as the rescue image; "
@@ -359,7 +359,7 @@ final class UsbRepairModel: ObservableObject {
                 // next is Clear Override again, so say that rather than the
                 // phase's own advice.
                 var outcome = OperationOutcome.failure(failure)
-                outcome.nextAction = "The board is still on the rescue firmware. "
+                outcome.nextAction = "The device is still on the rescue firmware. "
                     + "Press Clear Override to try again."
                 monitor.fail(outcome)
                 stage = .failed(board)

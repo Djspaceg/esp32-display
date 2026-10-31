@@ -316,7 +316,7 @@ final class FirmwareUpdateTests: XCTestCase {
         guard case .notReady(let idReason) =
             withoutID.firmwareUpdateReadiness("espdisplay")
         else { return XCTFail("no hardware ID means nowhere to keep the password") }
-        XCTAssertTrue(idReason.contains("hardware ID"), "got: \(idReason)")
+        XCTAssertEqual(idReason, "Connect this device by USB so it can be identified.")
 
         var noVersion = Self.panel(
             serviceName: "espdisplay", hardwareID: "020000123456", capabilities: .ota)

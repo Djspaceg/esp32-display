@@ -190,10 +190,10 @@ final class UsbDownloadModeUpdateTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.family)), ["c3", "c6", "p4", "s3", "s3-4m"])
         // The two S3 families are told apart by the flash they ship to.
         XCTAssertEqual(all.first { $0.family == "s3" }?.label,
-                       "ESP32-S3 boards with 8, 16 or 32 MB flash")
+                       "ESP32-S3 devices with 8, 16 or 32 MB flash")
         XCTAssertEqual(all.first { $0.family == "s3-4m" }?.label,
-                       "ESP32-S3 boards with 4 MB flash")
-        XCTAssertEqual(all.first { $0.family == "c6" }?.label, "ESP32-C6 boards")
+                       "ESP32-S3 devices with 4 MB flash")
+        XCTAssertEqual(all.first { $0.family == "c6" }?.label, "ESP32-C6 devices")
         let p4 = all.filter { $0.family == "p4" }
         XCTAssertEqual(Set(p4.compactMap(\.profile)),
                        Set(catalog.families["p4"]?.profiles ?? []))

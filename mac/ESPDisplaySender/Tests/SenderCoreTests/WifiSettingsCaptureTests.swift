@@ -68,8 +68,7 @@ final class WifiSettingsCaptureTests: XCTestCase {
                 } header: {
                     Text("Network Connection")
                 } footer: {
-                    Text("Switching networks restarts the display, and needs it "
-                        + "connected to this Mac by USB.")
+                    Text("Switching networks restarts the device and needs USB.")
                 }
                 Section("With a copy problem") {
                     WifiNetworkRows(model: WifiNetworkRows.Model(

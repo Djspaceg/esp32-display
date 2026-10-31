@@ -116,9 +116,7 @@ final class UsbSerialPairingTests: XCTestCase {
         XCTAssertNil(manager.usbIdentifyRetries[board.path])
         XCTAssertEqual(
             manager.wifiSwitchUnavailableReason(for: "big-round"),
-            "This device answers over USB without reporting its hardware ID, so "
-                + "it cannot be paired. Update its firmware, then unplug it and "
-                + "plug it in again.")
+            "Update the firmware, then reconnect this USB device.")
 
         // Plugged in again, it is asked again from the start.
         manager.updateUSBPorts([])

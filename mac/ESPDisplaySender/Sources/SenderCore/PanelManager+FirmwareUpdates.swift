@@ -162,8 +162,7 @@ extension PanelManager {
                 ?? identifiedDevice?.hardwareID
         else {
             return .notReady(
-                "This device has not reported its hardware ID yet, so an update "
-                    + "cannot be tied to the right board over USB.")
+                "Connect this device by USB so it can be identified.")
         }
         let version =
             panel.firmwareVersion ?? usbCandidate?.serialStatus?.firmwareVersion
@@ -181,8 +180,7 @@ extension PanelManager {
         guard address != nil || usbDevice != nil else {
             if usbCandidate != nil {
                 return .notReady(
-                    "USB is connected, but the app cannot verify the board family, "
-                        + "chip, profile, and partition safely.")
+                    "This USB device has not identified itself yet.")
             }
             if version == nil {
                 return .notReady(

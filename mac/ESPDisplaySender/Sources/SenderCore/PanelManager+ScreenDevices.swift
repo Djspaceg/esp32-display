@@ -51,7 +51,7 @@ extension PanelManager {
         guard coveredDisplayNames.contains(name) else { return false }
         operationOutcome = .failure(
             "Screen in use as a device",
-            "\(name) is used as a device, so a board cannot show it. Stop using it "
+            "\(name) is used as a device, so another device cannot show it. Stop using it "
                 + "as a device first, or choose another screen.")
         return true
     }

@@ -685,8 +685,7 @@ final class WifiPresetSyncTests: XCTestCase {
 
         XCTAssertEqual(
             manager.wifiSwitchUnavailableReason(for: "studio-display"),
-            "Connect this device to the Mac by USB to switch its network. "
-                + "Over WiFi the device has no command for it.")
+            "Connect this device by USB to switch networks.")
         manager.switchWifi(to: "Home", for: "studio-display")
         try await waitForSyncToSettle(manager)
 

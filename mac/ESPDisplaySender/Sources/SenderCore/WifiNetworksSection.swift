@@ -123,12 +123,7 @@ struct WifiNetworksSection: View {
         } header: {
             Text("Saved Networks")
         } footer: {
-            Text("Every device connected by USB receives the first \(slotCount) "
-                + "networks, in this order, as the presets its own picker "
-                + "offers; drag a network to change its slot. A device's active "
-                + "network stays in its slot, so a copy never restarts it. "
-                + "Passwords are kept in the app's protected Keychain, and changes here "
-                + "take effect immediately.")
+            Text("Drag networks to choose the first \(slotCount) USB-synced presets.")
         })
         if let current = editor {
             Section {

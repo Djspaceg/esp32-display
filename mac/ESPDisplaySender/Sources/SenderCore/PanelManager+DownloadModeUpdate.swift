@@ -107,11 +107,11 @@ extension PanelManager {
                 progress(.log(.esptool, line))
             }
         } catch {
-            return refused("Could not read the USB board", error.localizedDescription)
+            return refused("Could not read the USB device", error.localizedDescription)
         }
         guard let chip = EsptoolOutput.chipToken(in: chipRead.output) else {
             return refused(
-                "Could not read the USB board",
+                "Could not read the USB device",
                 (EsptoolOutput.failureSummary(in: chipRead.output)
                     ?? "esptool did not name the chip.") + " Nothing was written.")
         }
@@ -119,14 +119,14 @@ extension PanelManager {
             EsptoolOutput.macAddress(in: chipRead.output))
         else {
             return refused(
-                "Could not read the USB board",
+                "Could not read the USB device",
                 "esptool read the chip on \(port) but not its MAC, so it cannot be "
-                    + "tied to this board. Nothing was written.")
+                    + "tied to this device. Nothing was written.")
         }
         guard mac == expectedID else {
             return refused(
                 "USB device mismatch",
-                "esptool read MAC \(mac) on \(port), not this board's "
+                "esptool read MAC \(mac) on \(port), not this device's "
                     + "\(expectedID), so nothing was written.")
         }
         var identity = DownloadModeIdentity(
@@ -144,7 +144,7 @@ extension PanelManager {
                 return refused(
                     "USB device mismatch",
                     "The flash size was read from MAC \(named) on \(port), not this "
-                        + "board's \(expectedID), so nothing was written.")
+                        + "device's \(expectedID), so nothing was written.")
             }
             if named == expectedID {
                 identity.flashBytes = EsptoolOutput.detectedFlashBytes(in: flashRead.output)
@@ -249,7 +249,7 @@ extension PanelManager {
         guard !writable.isEmpty else {
             return refused(
                 "No firmware here for this chip",
-                "The board is an \(chipName), and this firmware has nothing for it "
+                "The device is an \(chipName), and this firmware has nothing for it "
                     + "that can be written over USB.")
         }
         let fits = writable.filter { image in
@@ -261,7 +261,7 @@ extension PanelManager {
             let size = identity.flashBytes.map { "\($0 / 0x100000) MB" } ?? "its"
             return refused(
                 "This firmware does not fit this device",
-                "The board has \(size) of flash, which no \(chipName) firmware here "
+                "The device has \(size) of flash, which no \(chipName) firmware here "
                     + "supports.")
         }
 
@@ -374,13 +374,13 @@ extension PanelManager {
         _ chipName: String, chip: String, flashBytes: [Int]
     ) -> String {
         guard UsbOnboarder.familiesShareChip(chip), !flashBytes.isEmpty else {
-            return "\(chipName) boards"
+            return "\(chipName) devices"
         }
         let sizes = flashBytes.sorted().map { "\($0 >> 20)" }
         let list = sizes.count == 1
             ? sizes[0]
             : sizes.dropLast().joined(separator: ", ") + " or " + sizes.last!
-        return "\(chipName) boards with \(list) MB flash"
+        return "\(chipName) devices with \(list) MB flash"
     }
 
     /// The choices for a record from a firmware file the person opened: one

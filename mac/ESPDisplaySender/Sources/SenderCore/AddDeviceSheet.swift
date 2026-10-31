@@ -245,8 +245,7 @@ struct AddDeviceSheet: View {
         } header: {
             Text("Device")
         } footer: {
-            Text("The app reads the chip first. C6 and S3 use one image per chip family; "
-                + "P4 also needs its model.")
+            Text("The app reads the device before choosing firmware.")
         }
     }
 
@@ -344,10 +343,7 @@ struct AddDeviceSheet: View {
         } header: {
             Text("Firmware")
         } footer: {
-            Text("Erasing takes NVS with it, which is where a device keeps its "
-                + "network and its name, so it is off unless you ask. Without it "
-                + "the parts being written are replaced and everything else on the "
-                + "chip is left where it is.")
+            Text("Erasing also removes the device's WiFi and name.")
         }
     }
 
@@ -385,8 +381,7 @@ struct AddDeviceSheet: View {
         } header: {
             Text("WiFi")
         } footer: {
-            Text("Networks are managed in Settings and saved to the device over USB. "
-                + "Leave the name blank to keep the device's current name.")
+            Text("Leave the name blank to keep the current name.")
         }
         // A network added or removed in Settings while this sheet is open.
         // The first one saved is chosen, as when the sheet opens; one that

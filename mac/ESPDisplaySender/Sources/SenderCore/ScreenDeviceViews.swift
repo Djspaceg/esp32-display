@@ -138,8 +138,7 @@ struct ScreenDeviceDetailView: View {
             } header: {
                 Text("Device")
             } footer: {
-                Text("This screen shows the chosen region at its native resolution. Turn "
-                    + "this off to return the screen to normal.")
+                Text("Turn this off to return the screen to normal.")
             }
             if let record = entry.record {
                 sourceSection(record)
@@ -227,8 +226,7 @@ struct ScreenDeviceDetailView: View {
         } header: {
             Text("Source")
         } footer: {
-            Text("The region keeps its shape and is scaled to fit the screen. Pause holds "
-                + "the last picture.")
+            Text("Pause holds the last picture.")
         }
     }
 

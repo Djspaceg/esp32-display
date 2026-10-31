@@ -667,7 +667,12 @@ struct PanelDetailView: View {
         // push content to the trailing edge, which left the screensaver editor
         // and the label naming it at opposite ends of the window.
         .labeledContentStyle(.labelColumn)
-        .background(paneBackground)
+        .background {
+            ZStack {
+                Color(nsColor: .windowBackgroundColor)
+                paneBackground
+            }
+        }
         // Identity moves into the merged titlebar, so the hero no longer
         // repeats the name and the window spends less height on chrome.
         //
@@ -812,8 +817,7 @@ struct PanelDetailView: View {
     /// Why a board without a screen offers no picture, source or screen
     /// controls, and what it does offer.
     static let noScreenExplanation =
-        "This device has no screen, so nothing is captured or sent to it. "
-            + "Its WiFi, firmware updates and restart work as on any other device."
+        "This device has no screen; its WiFi, firmware, and restart controls still work."
 
     /// The facts about the board itself that used to be spread over four
     /// sections - or, for the model and the USB device, nowhere at all.
@@ -821,7 +825,9 @@ struct PanelDetailView: View {
         let usb = manager.usbAttachment(for: panel.serviceName)
         return [
             .init(label: "Device", value: panel.boardModelDescription),
-            .init(label: "USB", value: usb.summary, isMuted: usb.port == nil),
+            .init(
+                label: "USB", value: usb.summary, isMuted: usb.port == nil,
+                help: usb.tooltip),
             .init(label: "Network", value: panel.networkSummary,
                   isMuted: panel.address == nil),
         ] + (panel.capabilities.contains(.battery)
@@ -882,7 +888,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Source")
         } footer: {
-            Text("A region keeps this device's shape; larger values frame more and scale it down.")
+            Text("A region keeps this device's shape.")
         }
     }
 
@@ -945,9 +951,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Camera")
         } footer: {
-            Text("The device sends JPEG frames only while Stream camera is on. "
-                + "The extension receives those frames from this app, so keep "
-                + "ESPDisplaySender running while another app uses the camera.")
+            Text("Keep ESPDisplaySender running while another app uses the camera.")
         }
     }
 
@@ -1137,7 +1141,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Screen")
         } footer: {
-            Text("Off keeps the device on WiFi; hold its button for 3 seconds to turn it back on.")
+            Text("Off keeps the device on WiFi.")
         }
     }
 
@@ -1301,8 +1305,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Network Connection")
         } footer: {
-            Text("Switching networks restarts the device, and needs it "
-                + "connected to this Mac by USB.")
+            Text("Switching networks restarts the device and needs USB.")
         }
     }
 
@@ -1330,15 +1333,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Audio")
         } footer: {
-            if let audio = panel.audioStatus {
-                Text(Self.macAudioRouteFooter(manager.macAudioRoutePlan)
-                    + " Volume scales what is sent; 100% is the loudest the "
-                    + "device plays. "
-                    + audioFooterText(audio.tuning))
-            } else {
-                Text("Audio starts only after the device advertises a complete "
-                    + "EAUD descriptor and its audio capability bits.")
-            }
+            Text("Volume controls the sound sent to this device.")
         }
     }
 
@@ -1547,13 +1542,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Buttons and Gestures")
         } footer: {
-            Text(panel.gesturePreset.summary
-                + " A preset sets every input; change any one of them after. "
-                + "Directions follow what is on the screen, so they stay correct "
-                + "when it is rotated or flipped. Screens the device opens itself "
-                + "- the WiFi status screen, the WiFi selector, the boot menu - "
-                + "and the games keep their own controls. Battery devices can "
-                + "assign Show the battery level to any listed input.")
+            Text("Choose a preset, then fine-tune any input.")
         }
     }
 
@@ -1634,9 +1623,7 @@ struct PanelDetailView: View {
         if !panel.capabilities.contains(.inputMap) {
             return panel.capabilitiesRaw == 0
                 ? nil
-                : "This device's firmware cannot store assignments, so its buttons "
-                    + "keep their own jobs and only gestures can be assigned, to "
-                    + "this Mac's functions. Update the firmware to assign the rest."
+                : "Update firmware to assign device buttons."
         }
         if panel.inputReport != nil, !panel.boardMapIsNameable {
             return "This device's firmware is newer than this app and uses "
@@ -1740,11 +1727,7 @@ struct PanelDetailView: View {
         } header: {
             Text("Screensaver")
         } footer: {
-            Text("Wrap a value in braces to substitute it, for example "
-                + "\"\(ScreensaverTemplate.tokens[0].placeholder)\". Write \"{{\" for a "
-                + "literal brace. Up to \(IdleText.maxLines) lines of "
-                + "\(IdleText.maxLineBytes) characters, shown with how long ago they were "
-                + "sent. The device's font is plain ASCII, so anything else is dropped.")
+            Text("Use braces to insert a value, such as \(ScreensaverTemplate.tokens[0].placeholder).")
         }
     }
 
@@ -1764,6 +1747,7 @@ struct PanelDetailView: View {
                     Text(installed.runningText)
                         .monospacedDigit()
                         .textSelection(.enabled)
+                        .help(installed.runningHelp ?? installed.runningText)
                     Text(installed.matchText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -1902,6 +1886,14 @@ struct PanelDetailView: View {
             }
             .disabled(!manager.canControl(panel.serviceName, capability: .restart))
             .help(controlHelp(.restart, "Reboot the device"))
+            if let reason = manager.controlUnavailableReason(
+                panel.serviceName, capability: .restart)
+            {
+                Text(reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
         }
     }
 
@@ -2133,6 +2125,8 @@ struct MirrorHero: View {
         let value: String
         /// Greyed: an absence ("Not connected by USB") rather than a value.
         var isMuted = false
+        /// Extra technical detail, deliberately kept out of the card.
+        var help: String?
 
         var id: String { label }
     }
@@ -2209,6 +2203,7 @@ struct MirrorHero: View {
                         .lineLimit(2)
                         .truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true)
+                        .help(fact.help ?? fact.value)
                 }
             }
         }

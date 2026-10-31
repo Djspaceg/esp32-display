@@ -59,10 +59,9 @@ final class LayoutReworkTests: XCTestCase {
             return XCTFail("the shipped p4 build should match: \(installed.match)")
         }
         XCTAssertEqual(revision.family, "p4")
-        XCTAssertEqual(
-            installed.runningText, "1.5.0 · build \(Self.shippedCommit.prefix(12))")
-        XCTAssertTrue(installed.matchText.hasPrefix("The bundled p4 1.5.0 release, built 2026-"),
-                      installed.matchText)
+        XCTAssertEqual(installed.runningText, "1.5.0")
+        XCTAssertEqual(installed.runningHelp, "Firmware build \(Self.shippedCommit.prefix(12))")
+        XCTAssertEqual(installed.matchText, "Included with this app.")
     }
 
     func testEveryOtherAnswerIsWordedDifferently() throws {
@@ -86,8 +85,10 @@ final class LayoutReworkTests: XCTestCase {
             XCTAssertEqual(installed.match, expected)
         }
         XCTAssertEqual(Set(cases.map(\.0.matchText)).count, cases.count)
-        // An unrecognised build names the newest bundled release.
-        XCTAssertTrue(cases[0].0.matchText.contains("Bundled: c6 2.1.1"), cases[0].0.matchText)
+        XCTAssertEqual(
+            cases[0].0.runningText,
+            "1.5.0 (older than the 2.1.1 this app can install)")
+        XCTAssertEqual(cases[0].0.matchText, "Installed from another source.")
         XCTAssertEqual(cases[2].0.runningText, "1.5.0")
         XCTAssertEqual(cases[4].0.runningText, "Legacy firmware")
     }
@@ -295,7 +296,10 @@ final class LayoutReworkTests: XCTestCase {
         XCTAssertTrue(attached.isVerified)
         XCTAssertEqual(
             attached.summary,
-            "cu.usbmodem1101 · identified as \u{201C}Desk\u{201D} (ID 02:00:00:12:34:56)")
+            "Connected by USB to Desk")
+        XCTAssertEqual(
+            attached.tooltip,
+            "/dev/cu.usbmodem1101 · identified as \u{201C}Desk\u{201D} (ID 02:00:00:12:34:56)")
 
         var stranger = PanelSnapshot(serviceName: "other", displayName: "Other")
         stranger.hardwareID = "0200000000ff"

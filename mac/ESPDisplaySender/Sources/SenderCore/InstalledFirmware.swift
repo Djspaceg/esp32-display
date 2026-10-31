@@ -42,36 +42,42 @@ struct InstalledFirmware: Equatable {
     /// known and the app carries firmware.
     let latestBundled: BundledRevision?
 
-    /// `1.5.0 · build f9e04f9fcf9d`, or just the version when no build is known.
+    /// The version, with a short comparison to the newest installable version.
     var runningText: String {
         guard let version else {
             return match == .legacy ? "Legacy firmware" : "Not reported yet"
         }
-        guard let source else { return version }
-        return "\(version) · build \(source.summary)"
+        guard case .notBundled = match, let latestBundled else { return version }
+        switch FirmwareVersion.compare(version, to: latestBundled.version) {
+        case .older:
+            return "\(version) (older than the \(latestBundled.version) this app can install)"
+        case .newer:
+            return "\(version) (newer than the \(latestBundled.version) this app can install)"
+        case .same:
+            return "\(version) (a different build from this app)"
+        case .incomparable:
+            return version
+        }
+    }
+
+    /// Technical build identity, available without crowding the firmware row.
+    var runningHelp: String? {
+        source.map { "Firmware build \($0.summary)" }
     }
 
     /// The one sentence under the running version.
     var matchText: String {
         switch match {
-        case .bundled(let revision):
-            return "The bundled \(revision.family) \(Self.identity(revision)) release, "
-                + "built \(Self.day(revision.builtAt))."
+        case .bundled:
+            return "Included with this app."
         case .notBundled:
-            if let latestBundled {
-                return "Not a build this app carries. Bundled: \(latestBundled.family) "
-                    + "\(Self.identity(latestBundled)), built \(Self.day(latestBundled.builtAt))."
-            }
-            return "Not a build this app carries."
+            return "Installed from another source."
         case .uncommitted:
-            return "A local build with uncommitted changes, so it cannot be matched "
-                + "to a bundled release."
+            return "This is a local firmware build."
         case .notReported:
-            return "This firmware does not report which build it is. Any bundled "
-                + "release installed from here does."
+            return "This firmware does not report its build."
         case .legacy:
-            return "Firmware this old does not report its version. Any bundled "
-                + "release installed from here does."
+            return "This firmware does not report its version."
         case .unknown:
             return "Waiting for the device to report its firmware."
         }
@@ -132,17 +138,6 @@ struct InstalledFirmware: Equatable {
             builtAt: selection.bundle.builtAt)
     }
 
-    private static func identity(_ revision: BundledRevision) -> String {
-        revision.build.map { "\(revision.version) (build \($0))" } ?? revision.version
-    }
-
-    /// `2026-09-26` out of `2026-09-26T08:43:06Z`; anything else as written.
-    private static func day(_ timestamp: String) -> String {
-        guard timestamp.count >= 10, timestamp.dropFirst(10).first == "T" else {
-            return timestamp
-        }
-        return String(timestamp.prefix(10))
-    }
 }
 
 extension PanelManager {

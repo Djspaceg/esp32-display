@@ -88,7 +88,7 @@ extension PanelManager {
         else {
             return .stop(.failure(
                 "USB unavailable",
-                "No connected USB device was positively matched to this board."))
+                "No connected USB device was positively matched to this device."))
         }
         let path = device.path
         guard usbPathGeneration(path) == expectedGeneration,
@@ -152,10 +152,10 @@ extension PanelManager {
             detectedChip = chip
             detectedMAC = ConfigCommands.canonicalHardwareID(mac)
         case .failed(let reason):
-            return .stop(.failure("Could not read the USB board", reason))
+            return .stop(.failure("Could not read the USB device", reason))
         case .notAttempted:
             return .stop(.failure(
-                "Could not read the USB board",
+                "Could not read the USB device",
                 "esptool did not attempt chip detection, so nothing was read or written."))
         }
         guard detectedMAC == expectedID else {
@@ -175,8 +175,8 @@ extension PanelManager {
         }
         guard detectedChip == QuakePak.p4Chip || detectedChip == QuakePak.s3Chip else {
             return .stop(.failure(
-                "No games on this board",
-                "Doom and Quake run only on ESP32-S3 and ESP32-P4 boards; esptool read "
+                "No games on this device",
+                "Doom and Quake run only on ESP32-S3 and ESP32-P4 devices; esptool read "
                     + "\(detectedChip). Nothing was read or written."))
         }
 
@@ -289,7 +289,7 @@ extension PanelManager {
             return .stop(.failure(
                 "USB identity unavailable",
                 "This device's hardware ID is not a six-byte MAC address, so the "
-                    + "app cannot prove which connected board to read."))
+                    + "app cannot prove which connected device to read."))
         }
         beginUSBFlash(hardwareID: expectedID)
         defer { finishUSBFlash(hardwareID: expectedID, wroteFlash: false) }
@@ -354,7 +354,7 @@ extension PanelManager {
             return .failure(
                 "USB identity unavailable",
                 "This device's hardware ID is not a six-byte MAC address, so the "
-                    + "app cannot prove which connected board is safe to write.")
+                    + "app cannot prove which connected device is safe to write.")
         }
         beginUSBFlash(hardwareID: expectedID)
         var wroteFlash = false
@@ -386,7 +386,7 @@ extension PanelManager {
         else {
             return .failure(
                 "USB device changed",
-                "The serial device changed after the board was read, so nothing "
+                "The serial device changed after the device was read, so nothing "
                     + "was written.")
         }
 
@@ -445,13 +445,13 @@ extension PanelManager {
                 return .failure(
                     "USB device mismatch",
                     "esptool read \(mac ?? "no MAC address") from \(board.path) after the "
-                        + "directory was cleared, which is not this board's MAC address, so no game "
+                        + "directory was cleared, which is not this device's MAC address, so no game "
                         + "files were written.")
             case .failed(let reason):
-                return .failure("Could not read the USB board", reason)
+                return .failure("Could not read the USB device", reason)
             case .notAttempted:
                 return .failure(
-                    "Could not read the USB board",
+                    "Could not read the USB device",
                     "esptool did not attempt chip detection, so no game files were written.")
             }
         }
@@ -486,7 +486,7 @@ extension PanelManager {
             var outcome = OperationOutcome.failure(
                 "The partition table changed",
                 "The partition table on \(board.path) changed while game data was being "
-                    + "written, so the board's firmware may no longer start.")
+                    + "written, so the device firmware may no longer start.")
             outcome.nextAction = "Update the device's firmware over USB, which rewrites its "
                 + "partition table, before writing game data again."
             return outcome
@@ -504,7 +504,7 @@ extension PanelManager {
             var outcome = OperationOutcome.failure(
                 "The game store did not read back",
                 "The directory read back from \(board.path) is not the one written.")
-            outcome.nextAction = "Restart the board with its power or reset button, then write "
+            outcome.nextAction = "Restart the device with its power or reset button, then write "
                 + "its game data again; rewriting is safe."
             return outcome
         case .stop(let failure):
@@ -526,11 +526,11 @@ extension PanelManager {
             return .failure(failure)
         case .failure:
             var outcome = OperationOutcome.failure(
-                "Written, but the board did not answer",
+                "Written, but the device did not answer",
                 "The game data was written to \(target.displayName) and checked, but the "
-                    + "board did not answer over USB with its hardware ID within "
+                    + "device did not answer over USB with its hardware ID within "
                     + "\(Int(SerialSettlePolicy.budgetSeconds)) seconds of restarting.")
-            outcome.nextAction = "The game data is written. Restart the board with its power "
+            outcome.nextAction = "The game data is written. Restart the device with its power "
                 + "or reset button; it should answer within a minute."
             return outcome
         }
@@ -543,7 +543,7 @@ extension PanelManager {
                 separator: ", ")) + " to \(target.displayName)"
                 + (kept.isEmpty ? "" : ", keeping " + kept.joined(separator: ", "))
                 + ". esptool verified every part, the partition table is unchanged, the "
-                + "directory read back as written, and the board answered on "
+                + "directory read back as written, and the device answered on "
                 + "\(answered.port). Its boot menu lists each WAD by name, and QUAKE, "
                 + "on firmware that reads the game store.")
     }
@@ -555,9 +555,9 @@ extension PanelManager {
     private func writtenButUnchecked(_ failure: OperationOutcome) -> OperationOutcome {
         var outcome = OperationOutcome.failure(
             "Written, but not checked",
-            "The game data was written, but the board could not be read back to confirm "
+            "The game data was written, but the device could not be read back to confirm "
                 + "it: \(failure.message)")
-        outcome.nextAction = "Restart the board with its power or reset button, then write its "
+        outcome.nextAction = "Restart the device with its power or reset button, then write its "
             + "game data again; rewriting is safe."
         return outcome
     }
@@ -645,14 +645,14 @@ extension PanelManager {
         guard let mac = EsptoolOutput.macAddress(in: output) else {
             return .failure(
                 "USB device unconfirmed",
-                "esptool did not report which board it read on \(port), so "
+                "esptool did not report which device it read on \(port), so "
                     + "nothing more was done.")
         }
         guard ConfigCommands.canonicalHardwareID(mac) != expectedID
         else { return nil }
         return .failure(
             "USB device mismatch",
-            "esptool read \(mac) from \(port) rather than this board's MAC address, so "
+            "esptool read \(mac) from \(port) rather than this device's MAC address, so "
                 + "nothing more was done.")
     }
 }

@@ -167,8 +167,8 @@ extension PanelManager {
             request.hardwareID ?? request.mac)
         else {
             operationOutcome = .failure(
-                "Could not identify this board",
-                "A permanent device record needs the board's hardware ID. Refresh "
+                "Could not identify this device",
+                "A permanent device record needs the device's hardware ID. Refresh "
                     + "the USB devices and select it again before continuing.")
             return false
         }
@@ -196,7 +196,7 @@ extension PanelManager {
             operationOutcome = .failure(
                 "Device name already in use",
                 "\(collision.displayName) already owns the name \"\(recordName)\". "
-                    + "Enter a unique name for this board before adding it.")
+                    + "Enter a unique name for this device before adding it.")
             return false
         }
         guard usbPathGeneration(request.port) == request.usbPathGeneration,
@@ -205,7 +205,7 @@ extension PanelManager {
             operationOutcome = .failure(
                 "USB device changed",
                 "The selected serial port was unplugged, renumbered, or reused. "
-                    + "Refresh the USB device list and select the board again.")
+                    + "Refresh the USB device list and select the device again.")
             return false
         }
 
@@ -220,7 +220,7 @@ extension PanelManager {
             guard reportedID == stableID else {
                 operationOutcome = .failure(
                     "USB device mismatch",
-                    "The board now connected at \(request.port) is not the one "
+                    "The device now connected at \(request.port) is not the one "
                         + "that was selected, so nothing was written.")
                 return false
             }
@@ -240,7 +240,7 @@ extension PanelManager {
         if request.mode == .flashAndConfigure || !cfgIdentityMatched {
             guard let tool = request.tool else {
                 operationOutcome = .failure(
-                    "Could not verify this board",
+                    "Could not verify this device",
                     "esptool is required to re-read the chip and MAC before writing.")
                 return false
             }
@@ -285,7 +285,7 @@ extension PanelManager {
                 // asserted: an alert that says what is missing beats a crash in a
                 // shipped app.
                 operationOutcome = .failure(
-                    "Cannot write this board",
+                    "Cannot write this device",
                     "The firmware, exact target, chip and esptool are not all known "
                         + "and mutually compatible, so nothing was sent.")
                 return false
