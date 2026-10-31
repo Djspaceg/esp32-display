@@ -311,7 +311,9 @@ inline void drawSelector(const Panel &panel, const char *title,
     return;
   }
   const wifiselector::SelectorLayout layout = wifiselector::selectorLayout(
-      panel.width, panel.height, panel.round, count, selected);
+      panel.width, panel.height, panel.round, count, selected,
+      wifiselector::usesStackedTouchFooter(panel.width, panel.height,
+                                           panel.round, touch));
   const wifiselector::Rect titleRect = {
       layout.back.x, layout.back.y,
       (int16_t)(layout.title.x + layout.title.width - layout.back.x),
@@ -336,6 +338,10 @@ inline void drawSelector(const Panel &panel, const char *title,
     }
   }
 
+  const bool compactSquarePanel = panel.width < 300 && panel.height < 300;
+  const char *hintSecond =
+      compactSquarePanel ? (bootMenu ? "start" : "use")
+                         : (bootMenu ? "hold: start" : "hold: use");
   wifiselector::Rect hint = touch
                                  ? wifiselector::Rect{
                                        layout.previous.x, layout.previous.y,
@@ -353,14 +359,12 @@ inline void drawSelector(const Panel &panel, const char *title,
       layout.rowsY + (int)layout.visibleCount * layout.rowHeight + 4;
   const int availableHintHeight = hint.y + hint.height - rowsBottom;
   const HintLayout hintLayout = staticui::hintLayout(
-      panel, hint.width, hint.height, availableHintHeight, "next",
-      bootMenu ? "hold: start" : "hold: use");
+      panel, hint.width, hint.height, availableHintHeight, "next", hintSecond);
   if (hintLayout.stacked) {
     hint.height = (int16_t)(2 * textLineHeight(hintLayout.style) + 8);
     hint.y = (int16_t)(hint.y + layout.previous.height - hint.height);
   }
-  drawHint(panel, hint, "next", bootMenu ? "hold: start" : "hold: use",
-           hintLayout);
+  drawHint(panel, hint, "next", hintSecond, hintLayout);
   if (touch) {
     drawButton(panel, layout.connect, bootMenu ? "Start" : "Connect", false,
                count > 0);

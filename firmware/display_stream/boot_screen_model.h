@@ -6,8 +6,8 @@
 // The image is always drawn at its native size, never scaled. A screen at least
 // twice the image's height puts the bar and status line at its centre (lifted
 // just clear of the image where it would touch it) and the image at its bottom
-// centre, round glass included (the bust's cut-off bottom meets the edge of the
-// glass). A smaller one centres the image and puts the
+// centre, inset from round glass by a margin derived from the panel diameter.
+// A smaller one centres the image and puts the
 // status line and bar in the margins above and below it.
 #pragma once
 
@@ -115,25 +115,26 @@ inline int textWidth(size_t chars, int scale) {
 // on round glass, half the width otherwise.
 inline int halfWidthAcross(const Layout &l, int y0, int y1) {
   if (!l.round) return l.width / 2;
-  const int64_t r2 = (int64_t)l.width * l.width;  // (2r)^2, in doubled units
-  int64_t worst = 0;
+  const int r2 = l.width * l.width;  // (2r)^2, in doubled units
+  int worst = 0;
   const int rowsAtEnds[2] = {y0, y1};
   for (int y : rowsAtEnds) {
-    const int64_t dy = 2 * (int64_t)y - l.height;  // doubled distance from centre
-    const int64_t d2 = dy * dy;
+    const int dy = 2 * y - l.height;  // doubled distance from centre
+    const int d2 = dy * dy;
     if (d2 > worst) worst = d2;
   }
   if (worst >= r2) return 0;
   // Integer square root of r^2 - dy^2, in doubled units, halved back.
-  const int64_t v = r2 - worst;
-  int64_t s = 0;
+  const int v = r2 - worst;
+  int s = 0;
   while ((s + 1) * (s + 1) <= v) ++s;
   return (int)(s / 2);
 }
 
 inline bool imageFitsOnRoundGlass(const Layout &l, int imageY) {
   if (!l.round) return true;
-  const int64_t radius2 = (int64_t)l.width * l.width;
+  const int diameter = l.width - l.width / 32;
+  const int radius2 = diameter * diameter;
   for (int iy = 0; iy < bootimage::HEIGHT; ++iy) {
     const int y = imageY + iy;
     for (uint16_t i = bootimage::ROW_RUNS[iy];
@@ -144,8 +145,8 @@ inline bool imageFitsOnRoundGlass(const Layout &l, int imageY) {
           continue;
         }
         const int x = l.image.x + run.x + k;
-        const int64_t dx = 2 * (int64_t)x + 1 - l.width;
-        const int64_t dy = 2 * (int64_t)y + 1 - l.height;
+        const int dx = 2 * x + 1 - l.width;
+        const int dy = 2 * y + 1 - l.height;
         if (dx * dx + dy * dy > radius2) return false;
       }
     }
@@ -216,14 +217,13 @@ inline Layout layout(int width, int height, bool round,
       smallTextStyle(width, height, diagonalTenthsMm);
   const int statusHeight = textHeight(statusStyle);
   // A 128px panel cannot hold the 120px illustration, a status row and a
-  // progress bar without overlap. Put the status on clean background first;
-  // the artwork may finish below the framebuffer, but the state remains
-  // readable rather than being drawn over the image.
+  // progress bar without clipping. Keep the state on clean background and
+  // omit artwork rather than drawing a cropped character.
   if (height < imageH + statusHeight + 8) {
     l.textScale = 1;
     l.textOverImage = false;
     l.textY = 1;
-    l.image.y = (int16_t)(statusHeight + 4);
+    l.image.h = 0;
     const int barH = 4;
     l.bar = {(int16_t)((width - barW) / 2), (int16_t)(height - barH - 1),
              (int16_t)barW, (int16_t)barH};

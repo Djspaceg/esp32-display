@@ -397,7 +397,8 @@ void handleBootMenuTap(int16_t x, int16_t y, uint32_t pressStartedAt) {
   const int height = PANEL_GEOMETRY.frameHeight(panelLandscape);
   const wifiselector::SelectorLayout layout = wifiselector::selectorLayout(
       width, height, bcfg->panel->roundDisplay, bootMenuChoices.count,
-      bootMenuIndex);
+      bootMenuIndex, wifiselector::usesStackedTouchFooter(
+                         width, height, bcfg->panel->roundDisplay, true));
   const wifiselector::Hit hit = wifiselector::selectorHitTest(
       layout, bootMenuChoices.count, x, y);
   switch (hit.target) {

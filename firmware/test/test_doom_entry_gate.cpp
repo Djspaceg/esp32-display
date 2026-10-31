@@ -452,7 +452,11 @@ static wifiselector::SelectorLayout menuLayout(size_t rows = 2) {
   return wifiselector::selectorLayout(
       PANEL_GEOMETRY.frameWidth(panelLandscape),
       PANEL_GEOMETRY.frameHeight(panelLandscape), bcfg->panel->roundDisplay,
-      rows, 0);
+      rows, 0,
+      wifiselector::usesStackedTouchFooter(
+          PANEL_GEOMETRY.frameWidth(panelLandscape),
+          PANEL_GEOMETRY.frameHeight(panelLandscape),
+          bcfg->panel->roundDisplay, touchAvailable));
 }
 
 // The raw controller coordinate the board's own calibration maps onto (x, y),

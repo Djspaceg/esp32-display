@@ -344,7 +344,9 @@ void handleWifiSelectorTap(int16_t x, int16_t y) {
   const int height = PANEL_GEOMETRY.frameHeight(panelLandscape);
   const wifiselector::SelectorLayout layout = wifiselector::selectorLayout(
       width, height, bcfg->panel->roundDisplay, wifiSelectorCount,
-      wifiSelectorIndex);
+      wifiSelectorIndex,
+      wifiselector::usesStackedTouchFooter(
+          width, height, bcfg->panel->roundDisplay, touchAvailable));
   const wifiselector::Hit hit =
       wifiselector::selectorHitTest(layout, wifiSelectorCount, x, y);
   switch (hit.target) {

@@ -116,8 +116,16 @@ inline size_t windowStart(size_t current, size_t count, size_t visibleCount) {
   return first;
 }
 
+inline bool usesStackedTouchFooter(int width, int height, bool roundDisplay,
+                                   bool touchControls) {
+  // Narrow rectangular glass retains its established one-row controls.
+  // Square and round panels at this pixel size can fit two padded pills.
+  return touchControls && width >= 240 && (roundDisplay || width == height);
+}
+
 inline SelectorLayout selectorLayout(int width, int height, bool roundDisplay,
-                                     size_t count, size_t selectedIndex) {
+                                     size_t count, size_t selectedIndex,
+                                     bool stackedTouchControls = false) {
   SelectorLayout layout;
   const int margin = safeMargin(width, height, roundDisplay);
   const int gap = height >= 240 ? 6 : 4;
@@ -133,26 +141,40 @@ inline SelectorLayout selectorLayout(int width, int height, bool roundDisplay,
       (int16_t)(contentWidth - backWidth - gap), (int16_t)buttonHeight};
 
   const int footerY = height - margin - buttonHeight;
-  // The navigation hint spans Previous and Next. Giving Connect one third of
-  // the footer preserves a usable combined hint rectangle on 240px touch
-  // screens without encoding a board-specific layout.
-  int connectWidth = contentWidth / 3;
-  int navWidth = (contentWidth - connectWidth - 2 * gap) / 2;
-  if (navWidth < 1) navWidth = 1;
-  connectWidth = contentWidth - 2 * navWidth - 2 * gap;
-  layout.previous = {(int16_t)margin, (int16_t)footerY, (int16_t)navWidth,
-                     (int16_t)buttonHeight};
-  layout.next = {(int16_t)(margin + navWidth + gap), (int16_t)footerY,
-                 (int16_t)navWidth, (int16_t)buttonHeight};
+  int navigationY = footerY;
+  int navWidth;
+  int connectWidth;
+  if (stackedTouchControls) {
+    // Touch selectors show the navigation hint and action as separate,
+    // full-width pills. That preserves horizontal padding around both labels.
+    navigationY = footerY - gap - buttonHeight;
+    navWidth = (contentWidth - gap) / 2;
+    connectWidth = contentWidth;
+  } else {
+    // Button-driven selectors keep the controls in one row.
+    const int requestedConnectWidth = contentWidth / 3;
+    navWidth = (contentWidth - requestedConnectWidth - 2 * gap) / 2;
+    connectWidth = contentWidth - 2 * navWidth - 2 * gap;
+  }
+  layout.previous = {(int16_t)margin, (int16_t)navigationY,
+                     (int16_t)navWidth, (int16_t)buttonHeight};
+  layout.next = {
+      (int16_t)(margin + navWidth + gap), (int16_t)navigationY,
+      (int16_t)(stackedTouchControls ? contentWidth - navWidth - gap
+                                     : navWidth),
+      (int16_t)buttonHeight};
   layout.connect = {
-      (int16_t)(margin + 2 * navWidth + 2 * gap), (int16_t)footerY,
-      (int16_t)connectWidth, (int16_t)buttonHeight};
+      (int16_t)(stackedTouchControls ? margin
+                                     : margin + 2 * navWidth + 2 * gap),
+      (int16_t)footerY, (int16_t)connectWidth, (int16_t)buttonHeight};
 
   const int listTop = margin + buttonHeight + gap;
-  const int listBottom = footerY - gap;
+  const int listBottom = navigationY - gap;
   const int listHeight = listBottom > listTop ? listBottom - listTop : 1;
-  int rowHeight =
-      height >= 400 ? 48 : (height >= 300 ? 44 : (height >= 240 ? 34 : 26));
+  int rowHeight = height >= 400
+                      ? 48
+                      : (height >= 300 ? (stackedTouchControls ? 40 : 44)
+                                       : (height >= 240 ? 34 : 26));
   if (rowHeight > listHeight) rowHeight = listHeight;
   size_t visibleCount = rowHeight > 0 ? (size_t)(listHeight / rowHeight) : 0;
   if (visibleCount == 0 && count > 0) visibleCount = 1;

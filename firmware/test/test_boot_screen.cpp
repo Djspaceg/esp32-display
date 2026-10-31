@@ -75,6 +75,32 @@ static bool onGlass(const Layout &l, int x0, int y0, int x1, int y1) {
   return true;
 }
 
+// Every opaque image pixel must clear the visible edge by an inset derived
+// from the display's pixel diameter, rather than merely landing inside the
+// mathematical circle.
+static bool imageClearsRoundGlass(const Layout &l, int inset) {
+  if (!l.round) return true;
+  const int64_t diameter = l.width - 2 * inset;
+  const int64_t radius2 = diameter * diameter;
+  for (int iy = 0; iy < bootimage::HEIGHT; ++iy) {
+    for (uint16_t i = bootimage::ROW_RUNS[iy];
+         i < bootimage::ROW_RUNS[iy + 1]; ++i) {
+      const bootimage::Run &run = bootimage::RUNS[i];
+      for (int k = 0; k < run.length; ++k) {
+        if (bootimage::pixelAt(run.pixel + k) == bootimage::BACKGROUND) {
+          continue;
+        }
+        const int x = l.image.x + run.x + k;
+        const int y = l.image.y + iy;
+        const int64_t dx = 2 * (int64_t)x + 1 - l.width;
+        const int64_t dy = 2 * (int64_t)y + 1 - l.height;
+        if (dx * dx + dy * dy > radius2) return false;
+      }
+    }
+  }
+  return true;
+}
+
 static void writePreview(const char *dir, const std::string &name,
                          const Layout &l, const std::vector<uint8_t> &screen) {
   const std::string path = std::string(dir) + "/" + name + ".ppm";
@@ -204,15 +230,27 @@ int main() {
         CHECK(l.textY == 1 && !l.textOverImage);
         CHECK(l.bar.y == h - 5 && l.bar.h == 4);
       } else {
-        // The boot image is never scaled on a panel that can show it.
-        CHECK(l.image.w == bootimage::WIDTH && l.image.h == bootimage::HEIGHT);
+        const int statusHeight = textHeight(smallTextStyle(w, h));
+        const bool imageOmitted =
+            l.compact && h < bootimage::HEIGHT + statusHeight + 8;
+        // The boot image is never scaled on a panel that can show it. On a
+        // short frame it is omitted instead of being clipped.
+        if (imageOmitted) {
+          CHECK(l.image.h == 0);
+        } else {
+          CHECK(l.image.w == bootimage::WIDTH &&
+                l.image.h == bootimage::HEIGHT);
+        }
         // Centred across, every ordinary layout.
-        CHECK(l.image.x == (w - bootimage::WIDTH) / 2);
+        if (!imageOmitted) {
+          CHECK(l.image.x == (w - bootimage::WIDTH) / 2);
+        }
         if (!l.compact) {
         ++bottomLayouts;
         // Yoda is at the lower centre; the bar is at the screen's centre.
         if (round) {
           CHECK(bootscreenmodel::imageFitsOnRoundGlass(l, l.image.y));
+          CHECK(imageClearsRoundGlass(l, l.width / 64));
         } else {
           CHECK(l.image.y + l.image.h == h);
         }
@@ -236,14 +274,10 @@ int main() {
       } else {
         ++compactLayouts;
         CHECK(h < 2 * bootimage::HEIGHT);
-        const int statusHeight = textHeight(smallTextStyle(w, h));
-        const bool statusFirst =
-            h < bootimage::HEIGHT + statusHeight + 8;
-        if (statusFirst) {
+        if (imageOmitted) {
           CHECK(!l.textOverImage);
           CHECK(l.textY == 1);
-          CHECK(l.image.y == statusHeight + 4);
-          CHECK(l.textY + statusHeight <= l.image.y);
+          CHECK(l.image.h == 0);
         } else {
           CHECK(l.image.y == (h - bootimage::HEIGHT) / 2);
           if (!l.textOverImage) CHECK(l.textY + 7 * s <= l.image.y);
@@ -278,7 +312,7 @@ int main() {
           compose(l, join.text, 500, join.barColor);
       CHECK(pixelAt(screen, w, 0, 0) == bootscreenmodel::BACKGROUND ||
             l.textOverImage);
-      if (!micro) {
+      if (!micro && l.image.h > 0) {
         for (int iy = 0; iy < bootimage::HEIGHT; iy += 7) {
           for (int ix = 0; ix < bootimage::WIDTH; ix += 5) {
             const int x = l.image.x + ix, y = l.image.y + iy;
@@ -365,13 +399,13 @@ int main() {
     CHECK(small.image.y == 96);
 #else
     CHECK(small.compact);
-    CHECK(small.image.x == 4);
-    CHECK(small.image.y == textHeight(smallTextStyle(128, 128)) + 4);
+    CHECK(small.image.h == 0);
     CHECK(!small.textOverImage);
 #endif
     const Layout knob = bootscreenmodel::layout(240, 240, true);
     CHECK(!knob.compact);
     CHECK(bootscreenmodel::imageFitsOnRoundGlass(knob, knob.image.y));
+    CHECK(imageClearsRoundGlass(knob, knob.width / 64));
 #if defined(CONFIG_IDF_TARGET_ESP32C6)
     CHECK(knob.image.y < 208);
 #else
@@ -379,6 +413,7 @@ int main() {
 #endif
     const Layout amoled = bootscreenmodel::layout(466, 466, true, 445);
     CHECK(bootscreenmodel::imageFitsOnRoundGlass(amoled, amoled.image.y));
+    CHECK(imageClearsRoundGlass(amoled, amoled.width / 64));
     CHECK(amoled.image.y + amoled.image.h < amoled.height);
   }
 

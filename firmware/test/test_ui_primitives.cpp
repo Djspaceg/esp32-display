@@ -89,7 +89,9 @@ int main() {
     CHECK(hint.style.pixels == 24);
     CHECK(hint.stacked);
     const wifiselector::SelectorLayout roundTouchLayout =
-        wifiselector::selectorLayout(240, 240, true, 10, 5);
+        wifiselector::selectorLayout(
+            240, 240, true, 10, 5,
+            wifiselector::usesStackedTouchFooter(240, 240, true, true));
     const int roundHintWidth = roundTouchLayout.next.x +
                                roundTouchLayout.next.width -
                                roundTouchLayout.previous.x;
@@ -101,13 +103,55 @@ int main() {
         roundTouchLayout.previous.height,
         roundTouchLayout.previous.y + roundTouchLayout.previous.height -
             roundRowsBottom,
-        "next", "hold: start");
-    CHECK(roundHint.stacked);
-    CHECK(staticui::hintStackedWidth(
-              roundHint.style, roundTouchLayout.previous.height, "next",
-              "hold: start") <= roundHintWidth);
-    CHECK(roundTouchLayout.next.x + roundTouchLayout.next.width <
-          roundTouchLayout.connect.x);
+        "next", "start");
+    CHECK(!roundHint.stacked);
+    CHECK(staticui::hintInlineWidth(roundHint.style,
+                                    roundTouchLayout.previous.height, "next",
+                                    "start") <= roundHintWidth);
+    CHECK(roundTouchLayout.connect.x == roundTouchLayout.previous.x);
+    CHECK(roundTouchLayout.connect.width == roundHintWidth);
+    CHECK(roundTouchLayout.previous.y + roundTouchLayout.previous.height <
+          roundTouchLayout.connect.y);
+    const wifiselector::SelectorLayout c6TouchLayout =
+        wifiselector::selectorLayout(
+            172, 320, false, 10, 5,
+            wifiselector::usesStackedTouchFooter(172, 320, false, true));
+    CHECK(c6TouchLayout.rowHeight == 44);
+    CHECK(c6TouchLayout.next.x + c6TouchLayout.next.width <
+          c6TouchLayout.connect.x);
+    const wifiselector::SelectorLayout amoledTouchLayout =
+        wifiselector::selectorLayout(
+            466, 466, true, 2, 0,
+            wifiselector::usesStackedTouchFooter(466, 466, true, true));
+    const int amoledHintWidth = amoledTouchLayout.next.x +
+                                amoledTouchLayout.next.width -
+                                amoledTouchLayout.previous.x;
+    const int amoledRowsBottom =
+        amoledTouchLayout.rowsY +
+        (int)amoledTouchLayout.visibleCount * amoledTouchLayout.rowHeight + 4;
+    const staticui::HintLayout amoledHint = staticui::hintLayout(
+        panel, amoledHintWidth, amoledTouchLayout.previous.height,
+        amoledTouchLayout.previous.y + amoledTouchLayout.previous.height -
+            amoledRowsBottom,
+        "next", "hold: use");
+    CHECK(!amoledHint.stacked);
+    CHECK(staticui::hintInlineWidth(amoledHint.style,
+                                    amoledTouchLayout.previous.height, "next",
+                                    "hold: use") <= amoledHintWidth);
+    CHECK(amoledTouchLayout.connect.x == amoledTouchLayout.previous.x);
+    CHECK(amoledTouchLayout.connect.width == amoledHintWidth);
+    CHECK(amoledTouchLayout.previous.y + amoledTouchLayout.previous.height <
+          amoledTouchLayout.connect.y);
+    const wifiselector::SelectorLayout mediumTouchLayout =
+        wifiselector::selectorLayout(360, 360, true, 2, 0, true);
+    CHECK(mediumTouchLayout.rowHeight == 40);
+    CHECK(mediumTouchLayout.visibleCount == 2);
+    const TextStyle connectStyle = staticui::styleToFit(
+        panel.width, panel.height, panel.diagonalTenthsMm,
+        amoledTouchLayout.connect.width, amoledTouchLayout.connect.height,
+        "Connect", false);
+    CHECK(textWidth("Connect", connectStyle) <=
+          amoledTouchLayout.connect.width - 4);
     char label[33];
     staticui::truncateToWidth("studio-wifi-with-a-much-longer-name",
                               {TextFamily::Large, 24}, 160, label,
