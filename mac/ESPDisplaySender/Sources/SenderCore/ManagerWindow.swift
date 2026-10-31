@@ -2254,27 +2254,65 @@ struct MirrorHero: View {
     private var thumbnail: some View {
         Group {
             if let frame {
-                Image(decorative: frame.image, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(height: Self.thumbnailHeight)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(.white.opacity(0.18), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+                if panel.previewShape == .circle {
+                    framedThumbnail(
+                        Image(decorative: frame.image, scale: 1)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(
+                                width: Self.thumbnailHeight,
+                                height: Self.thumbnailHeight))
+                } else {
+                    framedThumbnail(
+                        Image(decorative: frame.image, scale: 1)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(height: Self.thumbnailHeight))
+                }
             } else {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(.quaternary.opacity(0.5))
-                    .aspectRatio(placeholderAspect, contentMode: .fit)
-                    .frame(height: Self.thumbnailHeight)
-                    .overlay(
-                        Image(systemName: "display.slash")
-                            .font(.system(size: 22))
-                            .foregroundStyle(.secondary))
+                if panel.previewShape == .circle {
+                    Circle()
+                        .fill(.quaternary.opacity(0.5))
+                        .frame(
+                            width: Self.thumbnailHeight,
+                            height: Self.thumbnailHeight)
+                        .overlay(placeholderSymbol)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+                } else {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(.quaternary.opacity(0.5))
+                        .aspectRatio(placeholderAspect, contentMode: .fit)
+                        .frame(height: Self.thumbnailHeight)
+                        .overlay(placeholderSymbol)
+                }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private var placeholderSymbol: some View {
+        Image(systemName: "display.slash")
+            .font(.system(size: 22))
+            .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private func framedThumbnail<Content: View>(_ content: Content) -> some View {
+        switch panel.previewShape {
+        case .circle:
+            content
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        case .roundedRectangle:
+            content
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        }
     }
 
     /// The placeholder takes the panel's own mounted shape; a panel that has

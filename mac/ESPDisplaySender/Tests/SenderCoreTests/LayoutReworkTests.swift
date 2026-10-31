@@ -252,6 +252,18 @@ final class LayoutReworkTests: XCTestCase {
         XCTAssertEqual(panel.shapeDescription, "3:4")
     }
 
+    func testPreviewShapeComesFromTheReportedRoundCapability() {
+        var panel = PanelSnapshot(serviceName: "p", displayName: "P")
+        panel.geometry = PanelGeometry(width: 466, height: 466)
+        XCTAssertEqual(panel.previewShape, .roundedRectangle)
+
+        panel.capabilitiesRaw = DeviceProtocol.Capabilities.roundDisplay.rawValue
+        XCTAssertEqual(panel.previewShape, .circle)
+
+        panel.capabilitiesRaw = DeviceProtocol.Capabilities.rotate.rawValue
+        XCTAssertEqual(panel.previewShape, .roundedRectangle)
+    }
+
     func testNetworkAndUptimeSummaries() {
         var panel = PanelSnapshot(serviceName: "p", displayName: "P")
         XCTAssertEqual(panel.networkSummary, "Not on the network")

@@ -1,6 +1,11 @@
 import Foundation
 import SenderProtocol
 
+enum DevicePreviewShape: Equatable {
+    case roundedRectangle
+    case circle
+}
+
 /// The one-line facts the detail pane's hero shows about a panel: what board it
 /// is, where it is plugged in and what answered there, how to reach it, and how
 /// long it has been up. Worked out here rather than in the view so each wording
@@ -37,6 +42,13 @@ extension PanelSnapshot {
         return rotation % 2 == 1
             ? PanelGeometry(width: geometry.height, height: geometry.width)
             : geometry
+    }
+
+    /// The outline of a device-screen preview. Only a device's advertised
+    /// round-glass capability selects the circular treatment; its resolution,
+    /// model, and display rotation do not guess at the physical bezel.
+    var previewShape: DevicePreviewShape {
+        capabilities.contains(.roundDisplay) ? .circle : .roundedRectangle
     }
 
     /// `466:466`, reduced to lowest terms where that is exact (`1:1`), for
