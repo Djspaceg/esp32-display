@@ -17,6 +17,7 @@ final class InputMapProtocolTests: XCTestCase {
         XCTAssertEqual(DeviceProtocol.inputCount, 16)
         XCTAssertEqual(DeviceProtocol.Capabilities.inputMap.rawValue, 1 << 23)
         XCTAssertEqual(DeviceProtocol.BoardFunctionCode.displayPower.rawValue, 6)
+        XCTAssertEqual(DeviceProtocol.BoardFunctionCode.showBattery.rawValue, 7)
     }
 
     func testMapPacketMatchesTheFirmware() {
@@ -38,7 +39,7 @@ final class InputMapProtocolTests: XCTestCase {
     }
 
     private func report(
-        count: UInt8 = 16, inputs: UInt32 = 0x0001_FC7E, functions: UInt32 = 0x7F,
+        count: UInt8 = 16, inputs: UInt32 = 0x0001_FC7E, functions: UInt32 = 0xFF,
         current: [UInt8]? = nil, defaults: [UInt8]? = nil, magic: String = "EINP",
         version: UInt8 = 1, flags: UInt8 = 0, status: UInt8 = 1
     ) -> Data {

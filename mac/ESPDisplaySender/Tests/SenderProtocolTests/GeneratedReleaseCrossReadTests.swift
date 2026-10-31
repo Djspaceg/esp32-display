@@ -26,8 +26,8 @@ final class GeneratedReleaseCrossReadTests: XCTestCase {
                 XCTAssertFalse(revision.artifact.contains("+"))
                 // Each shipping version carries its own release-notes.md
                 // section: ten items for 1.5.0, five for 2.0.0, one for
-                // 2.1.0.
-                let noteCounts = ["1.5.0": 10, "2.0.0": 5, "2.1.0": 1]
+                // 2.1.0, and two for 2.1.1.
+                let noteCounts = ["1.5.0": 10, "2.0.0": 5, "2.1.0": 1, "2.1.1": 2]
                 XCTAssertEqual(
                     bundle.releaseNotes?.count, noteCounts[revision.version],
                     revision.version)

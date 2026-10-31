@@ -9,13 +9,12 @@ import SenderProtocol
 /// the stream under one preset and play music under another without either
 /// binding being a compromise.
 enum GesturePreset: String, CaseIterable, Identifiable, Codable, Sendable {
-    /// What the panel did before presets existed, and still the default: a tap
-    /// freezes the stream, a swipe walks the source ring.
+    /// A media remote is the default for panels with no saved mapping.
     case sourceCycling
     case multimedia
     case windowCycling
 
-    static let standard: GesturePreset = .sourceCycling
+    static let standard: GesturePreset = .multimedia
 
     var id: String { rawValue }
 

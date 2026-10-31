@@ -279,7 +279,8 @@ void sendInputReport(bool powerKey) {
       touchAvailable, boardHasKnob(), bcfg != nullptr && bcfg->hasBootButton(),
       powerKey);
   const uint32_t functions =
-      deviceproto::functionMask(boardHasScreens(), bootMenuMayOfferGames());
+      deviceproto::functionMask(boardHasScreens(), bootMenuMayOfferGames(),
+                                bcfg != nullptr && bcfg->hasBattery());
   uint8_t packet[deviceproto::INPUT_REPORT_HEADER_BYTES +
                  2 * deviceproto::INPUT_COUNT];
   const size_t len = deviceproto::writeInputReport(

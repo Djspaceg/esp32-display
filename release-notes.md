@@ -1,5 +1,10 @@
 # Release Notes
 
+## 2.1.1
+
+- Changed the battery readout to an assignable on-device action instead of an automatic tap side effect.
+- Changed the default preset for devices with no saved mapping to Multimedia.
+
 ## 2.1.0
 
 - Added support for the LilyGO T-Watch-S3: its ST7789V3 screen, FT6336U touch, AXP2101 battery reading and crown button, detected automatically.

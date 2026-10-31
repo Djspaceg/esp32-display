@@ -1552,7 +1552,8 @@ struct PanelDetailView: View {
                 + "Directions follow what is on the screen, so they stay correct "
                 + "when it is rotated or flipped. Screens the device opens itself "
                 + "- the WiFi status screen, the WiFi selector, the boot menu - "
-                + "and the games keep their own controls.")
+                + "and the games keep their own controls. Battery devices can "
+                + "assign Show the battery level to any listed input.")
         }
     }
 

@@ -176,7 +176,7 @@ inline void formatBatteryLine(char *out, size_t outLen, bool externalPower,
 
 /// The idle card's WiFi status line, extracted from drawIdleScreen() for the
 /// same reason formatBatteryLine() was: pure text formatting with no
-/// hardware dependency, and the second caller (the quick-tap info bar) needs
+/// hardware dependency, and the mapped quick-info bar needs
 /// the exact same line rather than a second, possibly-drifting copy of the
 /// same snprintf.
 inline void formatWifiLine(char *out, size_t outLen, bool connected,

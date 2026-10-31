@@ -58,15 +58,16 @@ final class BundledFirmwareSelectionTests: XCTestCase {
             }
 
             XCTAssertEqual(rows.count, entry.revisions.count, family)
-            // Newest first: to a panel on 1.5.0, 2.1.0 and 2.0.0 are
+            // Newest first: to a panel on 1.5.0, 2.1.1, 2.1.0, and 2.0.0 are
             // upgrades and its own build a reinstall. S3 rolled forward past
             // 1.5.0 when the XIAO joined its family and past 2.0.0 when the
             // T-Watch-S3 did; s3-4m began at 2.1.0 with the T-QT.
             XCTAssertEqual(
                 rows,
                 family == "s3" || family == "s3-4m"
-                    ? ["2.1.0 - Upgrade"]
-                    : ["2.1.0 - Upgrade", "2.0.0 - Upgrade", "1.5.0 - Reinstall"],
+                    ? ["2.1.1 - Upgrade", "2.1.0 - Upgrade"]
+                    : ["2.1.1 - Upgrade", "2.1.0 - Upgrade", "2.0.0 - Upgrade",
+                       "1.5.0 - Reinstall"],
                 family)
         }
     }

@@ -42,8 +42,9 @@ void drawBootMenuScreen(const char *const *labels, size_t count,
 #endif
 
 // Quick info bar: a status line across the top of a lit panel for a couple
-// of seconds after a plain tap. The row range it currently covers is public
-// so the draw pass can redraw the bar over runs that overwrite its rows.
+// of seconds after the mapped ShowBattery action. The row range it currently
+// covers is public so the draw pass can redraw the bar over runs that overwrite
+// its rows.
 extern int infoBarY0;
 extern int infoBarY1;
 bool infoBarActive();

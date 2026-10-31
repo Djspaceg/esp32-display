@@ -410,6 +410,13 @@ void runInputFunction(uint8_t input, uint8_t function) {
     case deviceproto::InputFunction::DisplayPower:
       toggleDisplayPower("input map");
       return;
+    case deviceproto::InputFunction::ShowBattery:
+      if (bcfg != nullptr && bcfg->hasBattery()) {
+        showInfoBar(defaultInfoBarText());
+      } else {
+        Serial.println("input: battery readout unavailable");
+      }
+      return;
   }
   Serial.printf("input: %u -> unknown function %u\n", (unsigned)input,
                 (unsigned)function);

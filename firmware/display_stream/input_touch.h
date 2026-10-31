@@ -1,6 +1,5 @@
 // Touch servicing: polls the controller, wakes a dimmed panel (consuming
-// that press), shows the quick info bar on a plain tap, and forwards
-// completed gestures to the sender.
+// that press), and dispatches completed gestures through the input map.
 #pragma once
 
 #include <stdint.h>

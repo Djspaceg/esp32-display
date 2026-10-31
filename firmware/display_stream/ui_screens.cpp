@@ -29,16 +29,10 @@
 
 
 // ---- Quick info bar (a lit panel only) ---------------------------------
-// A plain tap - not a swipe, not a long press, and not the tap that woke a
-// dimmed panel - shows a status line across the top of the panel for a few
-// seconds without touching the backlight or interrupting streaming: this is
-// the fast path to "what's the battery doing right now" that does not
-// require waiting for the sender to go quiet and the idle card to appear.
-//
-// Local and additive, the same way the wake-touch is: sendTouchEvent still
-// reports the tap to the sender for its own gesture-preset mapping, so a
-// preset bound to Tap (e.g. togglePause) is unaffected by this also showing
-// a bar - the two are independent reactions to the same gesture.
+// The mapped ShowBattery action shows a status line across the top of the
+// panel for a few seconds without touching the backlight or interrupting
+// streaming. This is the fast path to "what's the battery doing right now"
+// without waiting for the sender to go quiet and the idle card to appear.
 static const uint32_t INFO_BAR_MS = 2000;
 static uint32_t infoBarUntil = 0;
 // The row range currently covered by the bar, in the CURRENT frame
@@ -540,7 +534,7 @@ const char *defaultInfoBarText() {
 }
 
 // Show (or refresh) the quick info bar: a centred status line across the top
-// of the panel for INFO_BAR_MS, triggered by a plain tap on a lit panel.
+// of the panel for INFO_BAR_MS, triggered by the mapped ShowBattery action.
 //
 // Composed the same way drawIdleScreen composes the idle card - onto bufB
 // from bufA, so bufA (the network path's always-current framebuffer, see

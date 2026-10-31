@@ -2305,7 +2305,7 @@ int main() {
                 "unknown") == 0);
   }
 
-  // --- quick info bar: pure arithmetic behind the tap-triggered top bar ----
+  // --- quick info bar: pure arithmetic behind the mapped top bar -----------
   // The bar itself (drawing, DMA, redraw-on-overlap) needs a panel and cannot
   // be host-tested; what is pure here is the row-range math, the overlap
   // test that decides whether a streaming redraw must include the bar, and
@@ -5666,6 +5666,9 @@ int main() {
     CHECK(deviceproto::INPUT_COUNT == 16);
     CHECK(deviceproto::CAP_INPUT_MAP == 1u << 23);
     CHECK((deviceproto::CAP_INPUT_MAP & deviceproto::CAP_STREAM_UPDATE) == 0);
+    CHECK((uint8_t)InputFunction::ShowBattery == 7);
+    CHECK(deviceproto::INPUT_FUNCTION_LAST ==
+          (uint8_t)InputFunction::ShowBattery);
 
     // Today's behaviour is the default. A plain board: every gesture goes to
     // the sender, BOOT keeps its tiers, the power key does nothing.
@@ -5771,9 +5774,10 @@ int main() {
     CHECK(inputs == 0x0001FC7Eu);  // touch 1-6, BOOT 10-14, power 15-16
     CHECK(deviceproto::inputMask(false, true, true, false) == 0x00007B80u);
     CHECK(deviceproto::inputMask(false, false, false, false) == 0);
-    const uint32_t functions = deviceproto::functionMask(true, true);
-    CHECK(functions == 0x7Fu);
-    CHECK(deviceproto::functionMask(false, false) == 0x63u);
+    const uint32_t functions = deviceproto::functionMask(true, true, true);
+    CHECK(functions == 0xFFu);
+    CHECK(deviceproto::functionMask(true, true, false) == 0x7Fu);
+    CHECK(deviceproto::functionMask(false, false, false) == 0x63u);
     uint8_t einp[deviceproto::INPUT_REPORT_HEADER_BYTES +
                  2 * deviceproto::INPUT_COUNT];
     CHECK(deviceproto::writeInputReport(einp, sizeof(einp), inputs, functions,
@@ -5782,7 +5786,7 @@ int main() {
                                         functions, sent, plain, 0) == 0);
     const uint8_t expectedHead[16] = {0x45, 0x49, 0x4e, 0x50, 0x01, 0x10,
                                       0x00, 0x00, 0x7e, 0xfc, 0x01, 0x00,
-                                      0x7f, 0x00, 0x00, 0x00};
+                                      0xff, 0x00, 0x00, 0x00};
     CHECK(memcmp(einp, expectedHead, sizeof(expectedHead)) == 0);
     CHECK(memcmp(einp + 16, sent.functions + 1, 16) == 0);
     CHECK(memcmp(einp + 32, plain.functions + 1, 16) == 0);

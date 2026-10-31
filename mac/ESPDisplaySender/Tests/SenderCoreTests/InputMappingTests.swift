@@ -18,12 +18,14 @@ final class InputMappingTests: XCTestCase {
         inputs: Set<G>? = nil,
         functions: Set<DeviceProtocol.BoardFunctionCode> = Set(
             DeviceProtocol.BoardFunctionCode.allCases),
-        current: [UInt8]? = nil
+        current: [UInt8]? = nil,
+        hasBattery: Bool = true
     ) -> PanelSnapshot {
         let defaults: [UInt8] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 0, 0]
         var panel = PanelSnapshot(serviceName: "panel", displayName: "Panel")
         panel.capabilitiesRaw = DeviceProtocol.Capabilities(
-            [.touch, .touchLongPress, .inputMap]).rawValue
+            [.touch, .touchLongPress, .inputMap]
+                + (hasBattery ? [.battery] : [])).rawValue
         panel.inputReport = DeviceProtocol.InputReport(
             inputs: inputs ?? [.tap, .swipeLeft, .swipeRight, .swipeUp, .swipeDown,
                                .longPress, .bootSinglePress, .bootDoublePress,
@@ -67,12 +69,19 @@ final class InputMappingTests: XCTestCase {
         XCTAssertEqual(panel.availableBoardFunctions, [.rotate180, .displayPower])
     }
 
-    // MARK: the default preset is today's behaviour
+    func testBatteryActionIsOnlyOfferedToBatteryDevices() {
+        let battery = reportingPanel()
+        XCTAssertTrue(battery.availableBoardFunctions.contains(.showBattery))
+        let noBattery = reportingPanel(hasBattery: false)
+        XCTAssertFalse(noBattery.availableBoardFunctions.contains(.showBattery))
+    }
 
-    /// Untouched, every gesture does what the preset always did, BOOT keeps
-    /// the board's own tiers, and the power key does nothing - so the board
-    /// already runs the wanted map and nothing is ever sent to it.
-    func testTheDefaultIsTodaysBehaviourAndNeedsNoMap() {
+    // MARK: the default preset
+
+    /// An unsaved device uses Multimedia, while BOOT keeps the board's own
+    /// tiers and the power key does nothing. The board already forwards every
+    /// gesture, so no map is needed until a user changes an assignment.
+    func testTheDefaultUsesMultimediaAndNeedsNoMap() {
         let panel = reportingPanel()
         for gesture in G.allCases where gesture.isTouch {
             for landscape in [false, true] {

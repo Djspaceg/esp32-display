@@ -150,10 +150,8 @@ final class GesturePresetTests: XCTestCase {
         XCTAssertFalse(GesturePreset.sourceCycling.usesLongPress)
     }
 
-    /// The default has to stay source cycling: it is what panels already did, and
-    /// it is the only preset that needs neither a permission nor new firmware.
-    func testTheDefaultIsTheLeastSurprisingOne() {
-        XCTAssertEqual(GesturePreset.standard, .sourceCycling)
+    func testTheDefaultIsMultimedia() {
+        XCTAssertEqual(GesturePreset.standard, .multimedia)
     }
 
     func testEveryPresetIsNamedAndDescribed() {
@@ -377,10 +375,10 @@ final class PanelShapedDisplayTests: XCTestCase {
 final class TouchDeduplicationTests: XCTestCase {
 
     private func manager() -> PanelManager {
-        PanelManager(
-            previewPanels: [
-                PanelSnapshot(serviceName: "panel", displayName: "panel")
-            ],
+        var panel = PanelSnapshot(serviceName: "panel", displayName: "panel")
+        panel.gesturePreset = .sourceCycling
+        return PanelManager(
+            previewPanels: [panel],
             savedNetworkNames: [],
             usbSerialPorts: [])
     }
@@ -428,11 +426,12 @@ final class TouchDeduplicationTests: XCTestCase {
     /// De-duplication is per panel. Two panels legitimately produce the same
     /// sequence numbers, and one must not mask the other's gesture.
     func testEachPanelIsTrackedSeparately() {
+        var one = PanelSnapshot(serviceName: "one", displayName: "one")
+        one.gesturePreset = .sourceCycling
+        var two = PanelSnapshot(serviceName: "two", displayName: "two")
+        two.gesturePreset = .sourceCycling
         let subject = PanelManager(
-            previewPanels: [
-                PanelSnapshot(serviceName: "one", displayName: "one"),
-                PanelSnapshot(serviceName: "two", displayName: "two"),
-            ],
+            previewPanels: [one, two],
             savedNetworkNames: [],
             usbSerialPorts: [])
 

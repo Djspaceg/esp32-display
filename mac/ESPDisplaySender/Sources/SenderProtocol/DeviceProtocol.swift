@@ -374,6 +374,7 @@ public enum DeviceProtocol {
         case bootMenu = 4
         case rotate180 = 5
         case displayPower = 6
+        case showBattery = 7
     }
 
     /// The board's EINP: which inputs and board functions it has, the map it

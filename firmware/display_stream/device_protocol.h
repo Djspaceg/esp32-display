@@ -422,8 +422,9 @@ enum class InputFunction : uint8_t {
   BootMenu = 4,      // restart into the boot-mode menu
   Rotate180 = 5,     // turn the picture 180 degrees (saved)
   DisplayPower = 6,  // turn the display off or back on (saved)
+  ShowBattery = 7,   // show the quick battery/status bar
 };
-static const uint8_t INPUT_FUNCTION_LAST = (uint8_t)InputFunction::DisplayPower;
+static const uint8_t INPUT_FUNCTION_LAST = (uint8_t)InputFunction::ShowBattery;
 
 inline bool validInputFunction(uint8_t raw) {
   return raw <= INPUT_FUNCTION_LAST;
@@ -507,7 +508,7 @@ inline uint32_t inputMask(bool touch, bool knob, bool bootButton,
 }
 
 // Bit n set: function n can run here.
-inline uint32_t functionMask(bool screens, bool bootMenu) {
+inline uint32_t functionMask(bool screens, bool bootMenu, bool battery) {
   uint32_t mask = (1u << (uint8_t)InputFunction::Nothing) |
                   (1u << (uint8_t)InputFunction::Sender) |
                   (1u << (uint8_t)InputFunction::Rotate180) |
@@ -517,6 +518,7 @@ inline uint32_t functionMask(bool screens, bool bootMenu) {
             (1u << (uint8_t)InputFunction::WifiSelector);
   }
   if (bootMenu) mask |= 1u << (uint8_t)InputFunction::BootMenu;
+  if (battery) mask |= 1u << (uint8_t)InputFunction::ShowBattery;
   return mask;
 }
 

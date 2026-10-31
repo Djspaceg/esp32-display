@@ -75,6 +75,7 @@ enum BoardFunction: CaseIterable, Hashable, Sendable {
     case bootMenu
     case rotate180
     case displayPower
+    case showBattery
 
     var code: DeviceProtocol.BoardFunctionCode {
         switch self {
@@ -83,6 +84,7 @@ enum BoardFunction: CaseIterable, Hashable, Sendable {
         case .bootMenu: return .bootMenu
         case .rotate180: return .rotate180
         case .displayPower: return .displayPower
+        case .showBattery: return .showBattery
         }
     }
 
@@ -98,6 +100,7 @@ enum BoardFunction: CaseIterable, Hashable, Sendable {
         case .bootMenu: return "Open the boot menu (restarts)"
         case .rotate180: return "Turn the picture 180\u{00B0}"
         case .displayPower: return "Turn the screen off or on"
+        case .showBattery: return "Show the battery level"
         }
     }
 
@@ -108,6 +111,7 @@ enum BoardFunction: CaseIterable, Hashable, Sendable {
         case .bootMenu: return "board.bootMenu"
         case .rotate180: return "board.rotate180"
         case .displayPower: return "board.displayPower"
+        case .showBattery: return "board.showBattery"
         }
     }
 }
@@ -217,7 +221,10 @@ extension PanelSnapshot {
     /// map, and only those it says it can run.
     var availableBoardFunctions: [BoardFunction] {
         guard let report = inputReport else { return [] }
-        return BoardFunction.allCases.filter { report.functions.contains($0.code) }
+        return BoardFunction.allCases.filter {
+            report.functions.contains($0.code)
+                && ($0 != .showBattery || capabilities.contains(.battery))
+        }
     }
 
     /// What the chosen preset gives `input`. Gestures and the knob follow the
@@ -254,9 +261,8 @@ extension PanelSnapshot {
     /// which way up it is; inputs the board lacks keep its own defaults.
     ///
     /// What a preset leaves unbound keeps the board's default too - for a
-    /// gesture that is "report it", so a tap still shows the info bar and an
-    /// untouched board is never sent a map. Only an assignment of Nothing
-    /// tells the board to drop an input.
+    /// gesture that is "report it", and an untouched board is never sent a
+    /// map. Only an assignment of Nothing tells the board to drop an input.
     var boardCodes: [DeviceProtocol.TouchGesture: DeviceProtocol.BoardFunctionCode] {
         var codes: [DeviceProtocol.TouchGesture: DeviceProtocol.BoardFunctionCode] = [:]
         for input in DeviceProtocol.TouchGesture.allCases {

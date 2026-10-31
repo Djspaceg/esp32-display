@@ -87,18 +87,14 @@ static void sendTouchEvent(touchgesture::Gesture gesture, int16_t x, int16_t y) 
                 touchgesture::gestureName(gesture), x, y, touchSequence);
 }
 
-// A completed gesture in normal mode, run as the input map says: reported to
-// the sender (a tap also showing the quick info bar, as it always has), run
-// on the board, or dropped.
+// A completed gesture in normal mode, run exactly as the input map says:
+// reported to the sender, run on the board, or dropped.
 static void dispatchTouchGesture(touchgesture::Gesture gesture, int16_t x,
                                  int16_t y) {
   const uint8_t wire = wireGesture(gesture);
   if (wire == 0) return;
   const uint8_t function = inputFunctionFor(wire);
   if (function == (uint8_t)deviceproto::InputFunction::Sender) {
-    if (gesture == touchgesture::Gesture::Tap) {
-      showInfoBar(defaultInfoBarText());
-    }
     sendTouchEvent(gesture, x, y);
     return;
   }
@@ -361,15 +357,9 @@ void serviceTouch() {
     }
     return;
   }
-  // A plain tap on a lit panel shows the quick info bar, independent of and
-  // in addition to reporting the gesture below - the two are separate
-  // reactions to the same event, not alternatives. Swipes and long presses
-  // do not: they already have a job (whatever the sender's gesture preset
-  // binds them to), and a bar popping up on every swipe would fight that
-  // rather than complement it.
   // A tap on the lit status card enters the signal survey. On the survey, the
   // visible preset button opens the selector and a tap elsewhere exits.
-  // Handled before the info bar and before gesture forwarding: these taps are
+  // Handled before gesture forwarding: these taps are
   // panel-local by definition, so the sender never hears about them.
   if (event.gesture == touchgesture::Gesture::Tap && surveyActive) {
     if (handleSurveyTap(event.startX, event.startY)) {

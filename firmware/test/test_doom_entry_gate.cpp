@@ -318,7 +318,7 @@ void closeWifiSelector() {
 }
 void handleWifiSelectorTap(int16_t, int16_t) {}
 bool handleSurveyTap(int16_t, int16_t) { return false; }
-const char *defaultInfoBarText() { return ""; }
+const char *defaultInfoBarText() { return "battery"; }
 
 // ---- Fakes for the Doom library -------------------------------------------
 static const char *wadProblem = nullptr;
@@ -2468,12 +2468,23 @@ static int touchGivenToTheBoardRunsThere() {
   CHECK(panelRotation == 2);
   CHECK(sentInputs().empty());
   CHECK(infoBarShown.empty());
-  // Given back to the sender, the tap is reported with the info bar again.
+  // Given back to the sender, the tap is reported alone.
   CHECK(setInputMap({1}));
   touchPress(fakeNow + 100, 50, 360, 360);
   serviceTouchFor(400);
   const std::vector<uint8_t> got = sentInputs();
   CHECK(got.size() == 1 && got[0] == (uint8_t)deviceproto::TouchGesture::Tap);
+  CHECK(infoBarShown.empty());
+  // The same bar remains available when it is explicitly assigned.
+  const board::Config *savedConfig = bcfg;
+  bcfg = &board::configFor(board::Variant::TouchJd9853);
+  sentPackets.clear();
+  CHECK(setInputMap({7}));
+  touchPress(fakeNow + 100, 50, 360, 360);
+  serviceTouchFor(400);
+  CHECK(sentInputs().empty());
+  CHECK(infoBarShown == "battery");
+  bcfg = savedConfig;
   panelRotation = 0;
   touchAvailable = false;
   hbPort = 0;
