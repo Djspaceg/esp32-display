@@ -58,6 +58,7 @@ APP_NAME="ESPDisplay"
 APP="$APP_PARENT/$APP_NAME.app"
 LEGACY_APP="$APP_PARENT/ESPDisplaySender.app"
 STAGED_APP="$APP_PARENT/.ESPDisplay.app.staged"
+TRASH_PARENT="$HOME/.Trash"
 SCRATCH_PARENT="$WORKSPACE"
 DERIVED_DATA="$(mktemp -d "$SCRATCH_PARENT/.espdisplaysender.XXXXXX")"
 
@@ -156,10 +157,10 @@ codesign --verify --deep --strict --verbose=1 "$STAGED_APP"
 "$LSREGISTER" -u "$BUILT_APP"
 echo "unregistered the transient Xcode build product from LaunchServices"
 
-# Retire the former path and replace the known installed path. Deleting an app
+# Retire the former path and replace the known installed path. Moving an app
 # bundle while its old process runs is safe: the existing process continues
 # from its mapped files, while the next launch sees the replacement.
-remove_previous_install() {
+move_previous_install_to_trash() {
   local target="$1"
   [[ -e "$target" ]] || return 0
   require_under "$target" "$APP_PARENT" "previous install"
@@ -167,13 +168,23 @@ remove_previous_install() {
     echo "error: unexpected installed app path $target" >&2
     exit 1
   }
+  [[ -d "$TRASH_PARENT" ]] || {
+    echo "error: Trash directory is unavailable: $TRASH_PARENT" >&2
+    exit 1
+  }
+  local trashed="$TRASH_PARENT/$(basename "$target" .app)-replaced-$(date +%Y%m%d%H%M%S).app"
+  require_under "$trashed" "$TRASH_PARENT" "Trash destination"
+  [[ ! -e "$trashed" ]] || {
+    echo "error: Trash destination already exists: $trashed" >&2
+    exit 1
+  }
   "$LSREGISTER" -u "$target" || true
-  discard_scratch "$target" "$APP_PARENT" "previous install"
-  echo "unregistered and deleted the previous install"
+  mv -- "$target" "$trashed"
+  echo "unregistered and moved the previous install to the Trash"
 }
 
-remove_previous_install "$LEGACY_APP"
-remove_previous_install "$APP"
+move_previous_install_to_trash "$LEGACY_APP"
+move_previous_install_to_trash "$APP"
 mv -- "$STAGED_APP" "$APP"
 "$LSREGISTER" -u "$STAGED_APP" || true
 "$LSREGISTER" -f -R -trusted "$APP"

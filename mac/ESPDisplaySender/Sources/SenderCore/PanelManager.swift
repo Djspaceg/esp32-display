@@ -1072,6 +1072,14 @@ final class PanelManager: ObservableObject {
         return true
     }
 
+    /// Lets capture and discovery start while the first-launch explanation
+    /// waits for a user-opened Permissions page. Previously the caller opened
+    /// Settings here, which could interrupt unrelated work.
+    func deferLaunchPermissionSetupUntilPermissionsAreOpened() {
+        guard launchPermissionSetupPending else { return }
+        unblockForegroundStartup()
+    }
+
     /// Called by Settings > Permissions once it is visible. The next request
     /// runs only after the previous one has a live terminal result, so macOS
     /// never receives a stack of prompts.

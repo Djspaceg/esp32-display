@@ -59,9 +59,10 @@ struct PermissionChecklistItem: Identifiable, Equatable {
     }
 }
 
-/// Decides whether the foreground launch should open Settings > Permissions.
-/// Unknown checks are not treated as missing grants, so a configured app does
-/// not open Settings merely while macOS is still answering.
+/// Decides whether foreground launch should arm the setup sequence for the
+/// next user-opened Settings > Permissions page. Unknown checks are not
+/// treated as missing grants, so a configured app does not arm setup merely
+/// while macOS is still answering.
 enum PermissionChecklistLaunchDecision {
     static func shouldOpenSettings(
         for items: [PermissionChecklistItem],

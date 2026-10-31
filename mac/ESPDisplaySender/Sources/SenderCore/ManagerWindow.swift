@@ -15,6 +15,39 @@ extension Notification.Name {
     static let espDisplayRecoverBoard = Notification.Name(AppIdentity.notification("recoverBoard"))
 }
 
+/// Policies that keep the hand-built manager window usable independently of
+/// SwiftUI's current content and of a previously saved window frame.
+enum ManagerWindowLayout {
+    /// A hosting controller normally exports its SwiftUI root's minimum size
+    /// to AppKit. The manager has a scrolling sidebar and detail area, so that
+    /// dynamic minimum is incorrect: it grows with device rows and whichever
+    /// detail page is selected. The NSWindow owns the fixed floor instead.
+    static func hostingSizingOptions(
+        from inherited: NSHostingSizingOptions
+    ) -> NSHostingSizingOptions {
+        var options = inherited
+        options.remove(.minSize)
+        return options
+    }
+
+    /// Keep a saved frame on the current screen. This is intentionally a
+    /// separate policy from the content size so it also corrects frames AppKit
+    /// restores from the window autosave name.
+    static func clampedFrame(_ frame: NSRect, to visibleFrame: NSRect) -> NSRect {
+        let visible = visibleFrame.standardized
+        guard !visible.isEmpty else { return frame }
+
+        let size = NSSize(
+            width: min(max(0, frame.width), visible.width),
+            height: min(max(0, frame.height), visible.height))
+        return NSRect(
+            x: min(max(frame.minX, visible.minX), visible.maxX - size.width),
+            y: min(max(frame.minY, visible.minY), visible.maxY - size.height),
+            width: size.width,
+            height: size.height)
+    }
+}
+
 // MARK: - Window
 
 struct ManagerView: View {
@@ -2446,11 +2479,9 @@ final class ManagerWindowController: NSObject, NSWindowDelegate,
         self.manager = manager
         settingsWindow = SettingsWindowController(manager: manager)
         super.init()
-        // A notice the user must act on (the Accessibility grant media keys
-        // need) is no use behind a closed window, so it brings the window
-        // forward - without activating the app or making the window key, so
-        // whatever the user is typing into keeps focus.
-        manager.onAttentionNeeded = { [weak self] in self?.presentWithoutFocus() }
+        // Accessibility notices stay in the manager's existing issue list.
+        // A device gesture must not order the manager window over the user's
+        // work; the issue is visible the next time they explicitly open it.
         // Back from System Settings: re-check every privacy grant and clear
         // the banner as soon as the current process can use it.
         activationObserver = NotificationCenter.default
@@ -2489,18 +2520,6 @@ final class ManagerWindowController: NSObject, NSWindowDelegate,
         enterAccessoryModeWhenNoWindowsAreVisible()
     }
 
-    /// Put the window on screen for a notice, leaving focus where it is. The
-    /// regular policy gives it a Dock icon and a Cmd-Tab entry, so it can be
-    /// found again behind System Settings; neither activates the app.
-    func presentWithoutFocus() {
-        guard !isVisible else { return }
-        NSApp.setActivationPolicy(.regular)
-        mainMenu.installIfNeeded()
-        let window = makeWindowIfNeeded()
-        manager.setPreviewVisible(true)
-        window.orderFrontRegardless()
-    }
-
     func show() {
         NSApp.setActivationPolicy(.regular)
         mainMenu.installIfNeeded()
@@ -2536,6 +2555,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate,
     private func makeWindowIfNeeded() -> NSWindow {
         if let window { return window }
         let controller = NSHostingController(rootView: ManagerView(manager: manager))
+        controller.sizingOptions = ManagerWindowLayout.hostingSizingOptions(
+            from: controller.sizingOptions)
         let window = NSWindow(contentViewController: controller)
         window.title = AppIdentity.displayName
         let visibleSize = NSScreen.main?.visibleFrame.size
@@ -2566,6 +2587,11 @@ final class ManagerWindowController: NSObject, NSWindowDelegate,
         // show(), which threw away the SwiftUI toolbar and its glass controls.
         window.center()
         window.setFrameAutosaveName(AppIdentity.bundleIdentifier + ".Manager")
+        if let visibleFrame = NSScreen.main?.visibleFrame {
+            window.setFrame(
+                ManagerWindowLayout.clampedFrame(window.frame, to: visibleFrame),
+                display: false)
+        }
         window.delegate = self
         self.window = window
         observeTitle()
@@ -2622,13 +2648,13 @@ final class ESPDisplayApplicationDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard showAtLaunch else { return }
-        // Give the launch-time System Extensions and Local Network probes a
-        // short chance to report. Known missing grants open the permanent
-        // Settings page; all-granted and still-unknown states open nothing.
+        // Give launch-time probes a short chance to report. Missing grants
+        // arm the explanation and request sequence for when the user opens
+        // Permissions, but never open or activate a window on their behalf.
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(600))
             guard let self, self.manager.prepareLaunchPermissionSetup() else { return }
-            self.managerWindow.showSettings(.permissions)
+            self.manager.deferLaunchPermissionSetupUntilPermissionsAreOpened()
         }
     }
 
