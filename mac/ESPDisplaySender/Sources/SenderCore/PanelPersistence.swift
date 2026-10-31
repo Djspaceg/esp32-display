@@ -114,6 +114,7 @@ struct PersistedPanel: Codable, Equatable {
         panel.profile = profile
         panel.partition = partition
         panel.capabilitiesRaw = capabilitiesRaw ?? 0
+        panel.applyProfileRoundness()
         panel.usbSerialNumbers = usbSerialNumbers ?? []
         panel.source = PanelSource(source)
         panel.idleText = idleText ?? ""

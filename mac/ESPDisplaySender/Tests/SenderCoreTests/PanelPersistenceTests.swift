@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import SenderCore
+@testable import SenderProtocol
 
 /// Persistence used to round-trip the whole `PanelSnapshot`, so a restart
 /// restored week-old RSSI, uptime, heap and pacing as if they were current, and
@@ -194,6 +195,27 @@ final class PanelPersistenceTests: XCTestCase {
 
         XCTAssertEqual(record.geometry, nil)
         XCTAssertEqual(record.snapshot.geometry, .panel172x320)
+    }
+
+    func testProfileDerivesRetainedGeometryAndRoundness() throws {
+        let legacy = """
+            [{
+              "displayName": "round-display",
+              "profile": "co5300",
+              "serviceName": "round-display"
+            }]
+            """
+        let record = try XCTUnwrap(JSONDecoder.espDisplay.decode(
+            [PersistedPanel].self, from: XCTUnwrap(legacy.data(using: .utf8))).first)
+
+        let restored = record.snapshot
+        XCTAssertEqual(restored.geometry, PanelGeometry(width: 466, height: 466))
+        XCTAssertEqual(restored.previewShape, .circle)
+
+        let migrated = PersistedPanel(snapshot: restored)
+        XCTAssertEqual(migrated.geometry, PanelGeometry(width: 466, height: 466))
+        XCTAssertTrue(DeviceProtocol.Capabilities(
+            rawValue: migrated.capabilitiesRaw ?? 0).contains(.roundDisplay))
     }
 
     func testExplicitNoScreenSurvivesPersistenceAndBlocksGeometryRecovery() {

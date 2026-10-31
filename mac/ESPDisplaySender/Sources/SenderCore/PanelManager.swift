@@ -362,8 +362,13 @@ final class PanelManager: ObservableObject {
         // being written back, so a one-off invocation cannot silently rewrite
         // what the UI saved.
         self.settings = (settings ?? loadedSettings.settings).validated
-        panels = loaded.records
-            .map(\.snapshot)
+        panels = loaded.records.map(\.snapshot)
+        // A legacy record can already name a board profile even if it predates
+        // persisted geometry and bezel capabilities. Snapshot reconstruction
+        // derives those immutable facts from the generated board catalog, then
+        // writes them back once so later launches do not need migration again.
+        let normalizedRecords = panels.map(PersistedPanel.init(snapshot:))
+        let needsFixedFactMigration = normalizedRecords != loaded.records
         sortPanels()
         selectedServiceName = panels.first?.serviceName
         // The immediately prior build's one combined login-Keychain item
@@ -397,6 +402,9 @@ final class PanelManager: ObservableObject {
             report(.persistence, source: Self.settingsReadIssueSource,
                    detail: "App settings could not be read, so "
                 + "the defaults are in use: \(failure)")
+        }
+        if needsFixedFactMigration, loaded.failure == nil {
+            persistIfNeeded(force: true)
         }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) {
             [weak self] _ in

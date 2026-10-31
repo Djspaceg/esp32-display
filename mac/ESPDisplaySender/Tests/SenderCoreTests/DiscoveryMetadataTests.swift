@@ -419,6 +419,7 @@ final class DiscoveryMetadataTests: XCTestCase {
         XCTAssertEqual(manager.panels[0].profile, "co5300")
         XCTAssertEqual(manager.panels[0].partition, "universal-8m-doom-saves-ota")
         XCTAssertEqual(manager.panels[0].capabilitiesRaw, 0)
+        XCTAssertEqual(manager.panels[0].previewShape, .roundedRectangle)
         XCTAssertEqual(manager.panels[0].liveChip, "esp32s3")
         XCTAssertEqual(manager.panels[0].liveTarget, "s3-175")
         XCTAssertEqual(manager.panels[0].liveProfile, "co5300")

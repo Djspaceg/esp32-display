@@ -102,6 +102,17 @@ extension PanelManager {
                 learnedFixedDetails = true
             }
         }
+        // A profile is generated from the same board descriptors as firmware
+        // and the catalog. It supplies a retained bezel shape only when this
+        // advertisement did not explicitly report the live capability bits.
+        for device in devices
+        where device.metadata.profile != nil && device.metadata.capabilities == nil {
+            guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
+            else { continue }
+            if panels[index].applyProfileRoundness() {
+                learnedFixedDetails = true
+            }
+        }
         // The joined network, announced while the panel is on WiFi. Kept like
         // the records above when a later result omits it, and in its own field
         // so a cached announcement cannot overwrite a newer USB report.

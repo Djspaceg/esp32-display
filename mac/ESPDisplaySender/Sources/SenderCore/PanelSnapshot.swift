@@ -232,6 +232,24 @@ struct PanelSnapshot: Identifiable, Equatable {
         DeviceProtocol.Capabilities(rawValue: capabilitiesRaw)
     }
 
+    /// Apply the physical glass shape from the authoritative board profile.
+    /// Profiles come from CFGSHOW or a saved device record; a current
+    /// capability report still replaces this retained fact when it arrives.
+    @discardableResult
+    mutating func applyProfileRoundness() -> Bool {
+        guard let profile,
+              GeneratedBoardCatalog.boardNameByProfile[profile] != nil
+        else { return false }
+        let before = capabilitiesRaw
+        let roundBit = DeviceProtocol.Capabilities.roundDisplay.rawValue
+        if GeneratedBoardCatalog.roundProfiles.contains(profile) {
+            capabilitiesRaw |= roundBit
+        } else {
+            capabilitiesRaw &= ~roundBit
+        }
+        return capabilitiesRaw != before
+    }
+
     /// Fixed details worth retaining across launches. Live telemetry remains
     /// deliberately outside this projection.
     var rememberedDetails: RememberedPanelDetails {

@@ -53,6 +53,8 @@ public enum GeneratedBoardCatalog {
         "jd9365-34c": PanelGeometry(width: 800, height: 800),
     ]
 
+    public static let roundProfiles: Set<String> = Set(["gc9a01a-240", "jd9365-4c", "jd9365-34c", "co5300", "st77916", "gc9a01-knob-128"])
+
     public static let boardNameByProfile: [String: String] = [
         "gc9a01a-240": "ESP32-2424S012C-Y(B) (GC9A01A)",
         "st7789": "ESP32-C6-LCD-1.47 (ST7789)",

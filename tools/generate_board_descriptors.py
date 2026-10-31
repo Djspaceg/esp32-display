@@ -960,6 +960,16 @@ def render_swift_catalog(
                 % (_q(profile), panel["width"], panel["height"])
             )
     lines.append("    ]\n\n")
+    round_profiles = [
+        descriptor["identity"]["profile"]
+        for family in grouped.values()
+        for descriptor in family
+        if board_descriptor.has_panel(descriptor)
+        and descriptor["panel"]["round_display"]
+    ]
+    lines.append(
+        "    public static let roundProfiles: Set<String> = Set(%s)\n\n"
+        % _swift_array(round_profiles))
     # The descriptor's own name, which is what the app shows as the board
     # model: "ESP32-C6-LCD-1.47 (ST7789)" rather than the profile token.
     lines.append("    public static let boardNameByProfile: [String: String] = [\n")

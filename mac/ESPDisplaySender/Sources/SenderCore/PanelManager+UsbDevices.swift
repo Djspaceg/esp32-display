@@ -334,6 +334,10 @@ extension PanelManager {
                     panels[panelIndex].capabilitiesRaw = capabilities.rawValue
                 }
             }
+            if serialStatus?.capabilities == nil,
+               panels[panelIndex].applyProfileRoundness() {
+                learnedFixedDetails = true
+            }
             learnedFixedDetails = before != panels[panelIndex].rememberedDetails
         }
         if let panelIndex = panels.firstIndex(where: {
