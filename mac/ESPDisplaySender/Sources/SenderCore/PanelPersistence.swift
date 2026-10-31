@@ -117,6 +117,7 @@ struct PersistedPanel: Codable, Equatable {
         panel.applyProfileRoundness()
         panel.usbSerialNumbers = usbSerialNumbers ?? []
         panel.source = PanelSource(source)
+        panel.normalizeRoundSource()
         panel.idleText = idleText ?? ""
         panel.gesturePreset = gesturePreset ?? .standard
         for (input, token) in inputAssignments ?? [:] {

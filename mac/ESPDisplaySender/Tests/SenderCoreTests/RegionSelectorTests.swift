@@ -94,6 +94,54 @@ final class MarqueeOutlinePathTests: XCTestCase {
             "a corner of the square capture must be outside the visible circle")
     }
 
+    func testRoundDeviceOutlineUsesACenteredSquareWhenBoundsAreNotSquare() {
+        let bounds = CGRect(x: 50, y: 80, width: 400, height: 240)
+
+        let path = RegionSelector.outlinePath(in: bounds, isRound: true)
+
+        XCTAssertEqual(path.bounds.width, path.bounds.height, accuracy: 0.001)
+        XCTAssertEqual(path.bounds.midX, bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(path.bounds.midY, bounds.midY, accuracy: 0.001)
+    }
+
+    func testRoundDeviceInteractionFillDoesNotReachOutsideTheCircle() {
+        let bounds = CGRect(x: 50, y: 80, width: 400, height: 240)
+        let fill = RegionSelector.interactionFillPath(in: bounds, isRound: true)
+
+        XCTAssertTrue(fill.contains(CGPoint(x: bounds.midX, y: bounds.midY)))
+        XCTAssertFalse(
+            fill.contains(CGPoint(x: bounds.minX + 4, y: bounds.minY + 4)),
+            "the mouse-interaction fill must not leave a rectangular wash behind the circle")
+        XCTAssertEqual(fill.bounds.width, fill.bounds.height, accuracy: 0.001)
+    }
+
+    func testRoundDeviceDoesNotExposeRectangularControlsOutsideTheCircle() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 240)
+        let action = try XCTUnwrap(RegionSelector.actionZones(in: bounds))
+        let outsideCircle = CGPoint(x: action.done.minX + 5, y: action.done.midY)
+
+        XCTAssertFalse(RegionSelector.outlinePath(in: bounds, isRound: true).contains(outsideCircle))
+        XCTAssertEqual(
+            RegionSelector.zone(at: outsideCircle, in: bounds, isRound: true),
+            .outside,
+            "a round marquee must not draw or accept a rectangular control outside its glass")
+    }
+
+    func testRoundDeviceDoesNotHitTestItsTransparentCorners() {
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 240)
+
+        XCTAssertFalse(
+            RegionSelector.acceptsHit(
+                at: CGPoint(x: 4, y: 4), in: bounds, isRound: true))
+        XCTAssertTrue(
+            RegionSelector.acceptsHit(
+                at: CGPoint(x: bounds.midX, y: bounds.midY), in: bounds, isRound: true))
+        XCTAssertTrue(
+            RegionSelector.acceptsHit(
+                at: CGPoint(x: 81, y: bounds.midY), in: bounds, isRound: true),
+            "the cardinal resize handle remains clickable")
+    }
+
     func testRectangularDeviceOutlinePathIsARectangle() {
         let path = RegionSelector.outlinePath(in: bounds, isRound: false)
 
@@ -500,6 +548,25 @@ final class MarqueeResizeTests: XCTestCase {
             XCTAssertGreaterThan(result.height, 0, "\(handle) inverted")
             assertAspectHeld(result, "for \(handle)")
         }
+    }
+
+    func testRoundRegionStaysSquareAfterResizeAndEdgeClamp() {
+        let resized = RegionSelector.resized(
+            CGRect(x: 50, y: 50, width: 240, height: 240),
+            handle: .edge(.right), towards: CGPoint(x: 500, y: 170),
+            aspect: CGSize(width: 400, height: 240), isRound: true)
+        XCTAssertEqual(resized.width, resized.height, accuracy: 0.001)
+
+        let clamped = RegionSelector.constrainedRegion(
+            RegionSpec(
+                display: "S", x: 240, y: 160,
+                width: resized.width, height: resized.height),
+            isRound: true, to: CGSize(width: 400, height: 300))
+        XCTAssertEqual(clamped.width, clamped.height, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(clamped.x, 0)
+        XCTAssertGreaterThanOrEqual(clamped.y, 0)
+        XCTAssertLessThanOrEqual(clamped.x + clamped.width, 400.001)
+        XCTAssertLessThanOrEqual(clamped.y + clamped.height, 300.001)
     }
 }
 

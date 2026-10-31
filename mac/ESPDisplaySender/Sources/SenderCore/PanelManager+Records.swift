@@ -163,6 +163,12 @@ extension PanelManager {
             followRotationAwaitingGeometry(for: device.name)
             alignRegionToRotation(for: device.name)
         }
+        for index in panels.indices where panels[index].normalizeRoundSource() {
+            guard let region = panels[index].source.region else { continue }
+            sessions[panels[index].serviceName]?.useRegion(region)
+            correctedRegion = true
+            learnedFixedDetails = true
+        }
         if correctedRegion {
             refreshPreviewDriver()
         }

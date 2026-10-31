@@ -202,7 +202,16 @@ final class PanelPersistenceTests: XCTestCase {
             [{
               "displayName": "round-display",
               "profile": "co5300",
-              "serviceName": "round-display"
+              "serviceName": "round-display",
+              "source": {
+                "region": {
+                  "display": "Built-in Retina Display",
+                  "x": 10,
+                  "y": 20,
+                  "width": 480,
+                  "height": 240
+                }
+              }
             }]
             """
         let record = try XCTUnwrap(JSONDecoder.espDisplay.decode(
@@ -211,9 +220,14 @@ final class PanelPersistenceTests: XCTestCase {
         let restored = record.snapshot
         XCTAssertEqual(restored.geometry, PanelGeometry(width: 466, height: 466))
         XCTAssertEqual(restored.previewShape, .circle)
+        XCTAssertEqual(restored.source.region?.width, 240)
+        XCTAssertEqual(restored.source.region?.height, 240)
+        XCTAssertEqual(restored.source.region?.x, 130)
 
         let migrated = PersistedPanel(snapshot: restored)
         XCTAssertEqual(migrated.geometry, PanelGeometry(width: 466, height: 466))
+        XCTAssertEqual(migrated.source?.region?.width, 240)
+        XCTAssertEqual(migrated.source?.region?.height, 240)
         XCTAssertTrue(DeviceProtocol.Capabilities(
             rawValue: migrated.capabilitiesRaw ?? 0).contains(.roundDisplay))
     }

@@ -129,12 +129,15 @@ extension PanelManager {
             return
         }
         apply(region, to: serviceName)
-        regionSelector.activeScale = region.matchingScale(geometry: geometry)
+        let appliedRegion = panels.first {
+            $0.serviceName == serviceName
+        }?.source.region ?? region
+        regionSelector.activeScale = appliedRegion.matchingScale(geometry: geometry)
         regionSelector.allowsRotate = !rectangular
         if let regionSelectorPresenter {
-            regionSelectorPresenter(region)
+            regionSelectorPresenter(appliedRegion)
         } else {
-            regionSelector.show(region)
+            regionSelector.show(appliedRegion)
         }
     }
 
@@ -227,12 +230,25 @@ extension PanelManager {
 
     /// Record a region and push it to the session.
     func apply(_ region: RegionSpec, to serviceName: String) {
-        let source = PanelSource.region(region)
+        let isRound = panels.first {
+            $0.serviceName == serviceName
+        }?.previewShape == .circle
+        let applied: RegionSpec
+        if isRound {
+            let square = RegionSelector.squareRegion(region)
+            applied = DisplayCapture.screen(named: square.display).map {
+                RegionSelector.constrainedRegion(
+                    square, isRound: true, to: $0.frame.size)
+            } ?? square
+        } else {
+            applied = region
+        }
+        let source = PanelSource.region(applied)
         updatePanel(serviceName) { panel in
             panel.source = source
             panel.sourceDescription = source.label
         }
-        sessions[serviceName]?.useRegion(region)
+        sessions[serviceName]?.useRegion(applied)
         // With no session, this is what makes the marquee visible in the preview
         // as it is dragged. PreviewDriver reconfigures rather than restarts for a
         // region change, so a drag stays smooth.

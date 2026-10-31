@@ -124,6 +124,22 @@ final class OfflineSourceSelectionTests: XCTestCase {
         manager.finishChoosingRegion()
     }
 
+    func testApplyingAStaleRectangleToARoundDeviceStoresASquare() throws {
+        var panel = PanelSnapshot(serviceName: "round", displayName: "round")
+        panel.geometry = PanelGeometry(width: 240, height: 240)
+        panel.capabilitiesRaw = DeviceProtocol.Capabilities.roundDisplay.rawValue
+        let manager = PanelManager(
+            previewPanels: [panel], savedNetworkNames: [], usbSerialPorts: [])
+
+        manager.apply(RegionSpec(
+            display: "Remembered Display", x: 10, y: 20, width: 480, height: 240),
+            to: "round")
+
+        let stored = try XCTUnwrap(manager.panels.first?.source.region)
+        XCTAssertEqual(stored.width, stored.height, accuracy: 0.001)
+        XCTAssertEqual(stored.x, 130, accuracy: 0.001)
+    }
+
     func testRegionCanBeChosenWhileOffline() throws {
         try requireScreen()
         let manager = offlineManager()

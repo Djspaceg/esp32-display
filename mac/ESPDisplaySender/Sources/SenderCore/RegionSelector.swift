@@ -87,7 +87,8 @@ final class RegionSelector: NSObject {
     func apply(_ region: RegionSpec) {
         guard let screen = DisplayCapture.screen(named: region.display) else { return }
         let window = makeWindowIfNeeded()
-        let clamped = region.clamped(to: screen.frame.size)
+        let clamped = Self.constrainedRegion(
+            region, isRound: isRound, to: screen.frame.size)
         self.region = clamped
         isApplying = true
         window.setFrame(
@@ -131,6 +132,33 @@ final class RegionSelector: NSObject {
             y: screenFrame.maxY - frame.maxY,
             width: frame.width,
             height: frame.height)
+    }
+
+    /// The capture remains a square around a round panel. When a legacy region
+    /// is not square, retain the content shared by both axes rather than grow
+    /// it into a different capture or leave an oval marquee.
+    nonisolated static func squareRegion(_ region: RegionSpec) -> RegionSpec {
+        region.squareInscribed()
+    }
+
+    /// Apply the round-panel square invariant before fitting a region to its
+    /// display. The subsequent clamp scales both axes by one factor, preserving
+    /// the square even when it reaches a screen edge.
+    nonisolated static func constrainedRegion(
+        _ region: RegionSpec, isRound: Bool, to displaySize: CGSize
+    ) -> RegionSpec {
+        let shaped = isRound ? squareRegion(region) : region
+        return shaped.clamped(to: displaySize)
+    }
+
+    /// A circle is always drawn in the largest centred square in the marquee.
+    /// This is a drawing and hit-test backstop for an old non-square window
+    /// frame, while `constrainedRegion` keeps the actual capture square.
+    nonisolated static func circleBounds(in bounds: CGRect) -> CGRect {
+        let side = min(bounds.width, bounds.height)
+        return CGRect(
+            x: bounds.midX - side / 2, y: bounds.midY - side / 2,
+            width: side, height: side)
     }
 
     // MARK: hit zones
@@ -177,11 +205,12 @@ final class RegionSelector: NSObject {
         in bounds: CGRect, isRound: Bool = false
     ) -> [(zone: Zone, rect: CGRect)] {
         if isRound {
-            let diameter = min(bounds.width, bounds.height)
+            let circle = circleBounds(in: bounds)
+            let diameter = circle.width
             let radius = diameter / 2
             let size = min(cornerZone, diameter / 4)
             guard radius > 0, size > 0 else { return [] }
-            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            let center = CGPoint(x: circle.midX, y: circle.midY)
             func rect(_ point: CGPoint) -> CGRect {
                 CGRect(
                     x: point.x - size / 2, y: point.y - size / 2,
@@ -242,13 +271,15 @@ final class RegionSelector: NSObject {
         at p: CGPoint, in bounds: CGRect, includeRotate: Bool = true,
         isRound: Bool = false
     ) -> Zone {
-        if let zones = actionZones(in: bounds) {
-            if zones.done.contains(p) { return .done }
-            if zones.cancel.contains(p) { return .cancel }
-        }
-        if let presets = presetZones(in: bounds, includeRotate: includeRotate) {
-            for entry in presets where entry.rect.contains(p) {
-                return entry.zone
+        if !isRound {
+            if let zones = actionZones(in: bounds) {
+                if zones.done.contains(p) { return .done }
+                if zones.cancel.contains(p) { return .cancel }
+            }
+            if let presets = presetZones(in: bounds, includeRotate: includeRotate) {
+                for entry in presets where entry.rect.contains(p) {
+                    return entry.zone
+                }
             }
         }
         for entry in zoneRects(in: bounds, isRound: isRound) where entry.rect.contains(p) {
@@ -260,12 +291,36 @@ final class RegionSelector: NSObject {
         return .interior
     }
 
+    /// Whether the marquee window itself should consume this point. A round
+    /// view is still backed by a rectangular NSView, so this prevents its
+    /// transparent corners from blocking the app beneath them.
+    nonisolated static func acceptsHit(
+        at p: CGPoint, in bounds: CGRect, includeRotate: Bool = true,
+        isRound: Bool = false
+    ) -> Bool {
+        guard bounds.contains(p) else { return false }
+        return zone(
+            at: p, in: bounds, includeRotate: includeRotate, isRound: isRound
+        ) != .outside
+    }
+
     /// The visible outline. Keeping its construction here makes drawing and
     /// tests use the exact same path instead of parallel circle decisions.
     nonisolated static func outlinePath(
         in bounds: CGRect, isRound: Bool
     ) -> NSBezierPath {
-        isRound ? NSBezierPath(ovalIn: bounds) : NSBezierPath(rect: bounds)
+        isRound
+            ? NSBezierPath(ovalIn: circleBounds(in: bounds))
+            : NSBezierPath(rect: bounds)
+    }
+
+    /// A nearly transparent fill makes the borderless window accept mouse input
+    /// through its interior. Round panels fill only the visible circle, so no
+    /// rectangular wash appears behind the marquee.
+    nonisolated static func interactionFillPath(
+        in bounds: CGRect, isRound: Bool
+    ) -> NSBezierPath {
+        outlinePath(in: bounds, isRound: isRound)
     }
 
     /// What the pointer should look like at a point.
@@ -335,9 +390,12 @@ final class RegionSelector: NSObject {
     /// dragging the left edge keeps the right edge and the vertical centre still.
     /// That reads as stretching the side you grabbed while the shape holds.
     nonisolated static func resized(
-        _ start: CGRect, handle: Handle, towards mouse: CGPoint, aspect: CGSize
+        _ start: CGRect, handle: Handle, towards mouse: CGPoint, aspect: CGSize,
+        isRound: Bool = false
     ) -> CGRect {
-        let ratio = aspect.height / max(aspect.width, 1)
+        let ratio: CGFloat = isRound
+            ? 1
+            : aspect.height / max(aspect.width, 1)
         // A FIXED 172-point floor, which is one panel-worth on the original panel
         // and less than that on a bigger one. Not threaded from the panel's
         // advertised geometry, unlike the preset sizes: `aspect` here is the
@@ -562,7 +620,8 @@ final class RegionSelector: NSObject {
     }
 
     private func updateActionWindow(for frame: CGRect, visibleFrame: CGRect) {
-        guard Self.needsExternalActions(for: frame, visibleFrame: visibleFrame),
+        guard !isRound,
+              Self.needsExternalActions(for: frame, visibleFrame: visibleFrame),
               let placement = Self.externalActionPlacement(
                 for: frame, visibleFrame: visibleFrame)
         else {
@@ -599,7 +658,8 @@ final class RegionSelector: NSObject {
 
         let raw = Self.region(
             for: proposed, display: name, screenFrame: screen.frame)
-        let clamped = raw.clamped(to: screen.frame.size)
+        let clamped = Self.constrainedRegion(
+            raw, isRound: isRound, to: screen.frame.size)
         region = clamped
 
         // Only the clamped rectangle can be captured, so the outline is snapped
@@ -738,6 +798,13 @@ private final class MarqueeView: NSView {
     override var isFlipped: Bool { false }
     override var acceptsFirstResponder: Bool { true }
 
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        RegionSelector.acceptsHit(
+            at: point, in: bounds, includeRotate: includeRotate, isRound: isRound)
+            ? self
+            : nil
+    }
+
     override func mouseDown(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
         // Global mouse position, because the window moves out from under a
@@ -780,7 +847,8 @@ private final class MarqueeView: NSView {
             onDragTo?(dragStartFrame.offsetBy(dx: delta.x, dy: delta.y))
         case .resize(let handle):
             onDragTo?(RegionSelector.resized(
-                dragStartFrame, handle: handle, towards: mouse, aspect: aspect))
+                dragStartFrame, handle: handle, towards: mouse, aspect: aspect,
+                isRound: isRound))
         }
     }
 
@@ -894,7 +962,7 @@ private final class MarqueeView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let accent = NSColor.controlAccentColor
 
-        // A wash over the whole rectangle, kept just barely above invisible.
+        // A wash over the interactive shape, kept just barely above invisible.
         //
         // This is not decoration. A borderless, non-opaque window receives no
         // clicks where its pixels are fully transparent, so an empty interior
@@ -903,20 +971,9 @@ private final class MarqueeView: NSView {
         // the backing store, which is all the window server needs; taking it to
         // zero would make the centre stop accepting clicks again.
         accent.withAlphaComponent(0.01).setFill()
-        bounds.fill()
+        RegionSelector.interactionFillPath(in: bounds, isRound: isRound).fill()
 
         let outlineBounds = bounds.insetBy(dx: Self.lineWidth, dy: Self.lineWidth)
-        if isRound {
-            // The capture remains the surrounding square. Darkening its corners
-            // makes the circular glass, rather than the transport rectangle,
-            // the thing a person sees and grabs.
-            let dimmedCorners = NSBezierPath(rect: bounds)
-            dimmedCorners.append(RegionSelector.outlinePath(
-                in: outlineBounds, isRound: true))
-            dimmedCorners.windingRule = .evenOdd
-            NSColor.black.withAlphaComponent(0.34).setFill()
-            dimmedCorners.fill()
-        }
 
         // A dark hairline inside the accent stroke, so the outline reads over
         // light and dark content alike.
@@ -986,10 +1043,11 @@ private final class MarqueeView: NSView {
     /// not belong to the panel's glass.
     private func drawRoundHandles(_ accent: NSColor) {
         accent.setFill()
-        let diameter = min(bounds.width, bounds.height)
+        let circle = RegionSelector.circleBounds(in: bounds)
+        let diameter = circle.width
         let radius = diameter / 2
         let size = min(10, max(4, diameter / 18))
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        let center = CGPoint(x: circle.midX, y: circle.midY)
         for point in [
             CGPoint(x: center.x - radius, y: center.y),
             CGPoint(x: center.x + radius, y: center.y),
@@ -1014,6 +1072,16 @@ private final class MarqueeView: NSView {
             x: bounds.midX - size.width / 2 - 6,
             y: bounds.maxY - size.height - 12,
             width: size.width + 12, height: size.height + 4)
+        if isRound {
+            let circle = RegionSelector.outlinePath(in: bounds, isRound: true)
+            let corners = [
+                CGPoint(x: badge.minX, y: badge.minY),
+                CGPoint(x: badge.maxX, y: badge.minY),
+                CGPoint(x: badge.minX, y: badge.maxY),
+                CGPoint(x: badge.maxX, y: badge.maxY),
+            ]
+            guard corners.allSatisfy(circle.contains) else { return }
+        }
         NSColor.black.withAlphaComponent(0.7).setFill()
         NSBezierPath(roundedRect: badge, xRadius: 4, yRadius: 4).fill()
         string.draw(at: NSPoint(x: badge.minX + 6, y: badge.minY + 2))
@@ -1021,6 +1089,9 @@ private final class MarqueeView: NSView {
 
     /// Real buttons, from the same geometry `mouseDown` hit-tests.
     private func drawActions() {
+        // The manager window exposes these actions too. Keeping them off the
+        // circular marquee avoids drawing rectangular controls in its corners.
+        guard !isRound else { return }
         guard let zones = RegionSelector.actionZones(in: bounds) else { return }
         drawButton("Done  ⏎", in: zones.done, prominent: true)
         drawButton("Cancel  ⎋", in: zones.cancel, prominent: false)

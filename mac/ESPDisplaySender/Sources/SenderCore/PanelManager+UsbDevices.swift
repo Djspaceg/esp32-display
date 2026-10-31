@@ -361,6 +361,15 @@ extension PanelManager {
                 learnedFixedDetails = true
             }
         }
+        if let panelIndex = panels.firstIndex(where: {
+            stableHardwareID(of: $0) == canonicalID
+        }), panels[panelIndex].normalizeRoundSource() {
+            if let region = panels[panelIndex].source.region {
+                sessions[panels[panelIndex].serviceName]?.useRegion(region)
+                refreshPreviewDriver()
+                learnedFixedDetails = true
+            }
+        }
         // After the geometry above, which is what says the glass is rectangular.
         if let rotationBefore {
             followReportedRotation(

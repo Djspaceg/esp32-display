@@ -232,6 +232,19 @@ struct PanelSnapshot: Identifiable, Equatable {
         DeviceProtocol.Capabilities(rawValue: capabilitiesRaw)
     }
 
+    /// A round panel captures the square that bounds its glass. Normalize a
+    /// legacy rectangular source as soon as roundness becomes known, including
+    /// on persistence restore before a session can start capturing it.
+    @discardableResult
+    mutating func normalizeRoundSource() -> Bool {
+        guard previewShape == .circle, let region = source.region else { return false }
+        let square = region.squareInscribed()
+        guard square != region else { return false }
+        source = .region(square)
+        sourceDescription = source.label
+        return true
+    }
+
     /// Apply the physical glass shape from the authoritative board profile.
     /// Profiles come from CFGSHOW or a saved device record; a current
     /// capability report still replaces this retained fact when it arrives.

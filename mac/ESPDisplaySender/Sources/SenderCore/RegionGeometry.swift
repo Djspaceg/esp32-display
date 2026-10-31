@@ -3,6 +3,19 @@ import Foundation
 import SenderProtocol
 
 extension RegionSpec {
+    /// The square capture area inscribed in this region, preserving the content
+    /// shared by both axes. Round glass always uses this square raster.
+    func squareInscribed() -> RegionSpec {
+        guard width > 0, height > 0 else { return self }
+        let side = min(width, height)
+        return RegionSpec(
+            display: display,
+            x: x + (width - side) / 2,
+            y: y + (height - side) / 2,
+            width: side,
+            height: side)
+    }
+
     /// Multipliers the UI offers as presets.
     ///
     /// 1x is the panel's own pixel size, so the capture is sent untouched -
