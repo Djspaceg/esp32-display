@@ -39,6 +39,11 @@ final class RegionSelector: NSObject {
     /// False for rectangular glass, where the panel's rotation decides the
     /// rectangle's shape and a free rotate would only letterbox the frame.
     var allowsRotate = true
+    /// A round panel still captures a square bounding region, but its marquee,
+    /// handles, and hit testing follow the circle inscribed in that square.
+    var isRound = false {
+        didSet { view?.isRound = isRound }
+    }
     /// Screens the rectangle may not be dragged onto: those covered by a Mac
     /// screen used as a device.
     var excludedDisplays: Set<String> = []
@@ -154,6 +159,8 @@ final class RegionSelector: NSObject {
         case handle(Handle)
         /// Anywhere else: a drag here moves the rectangle.
         case interior
+        /// The square capture bounds outside a round panel's visible glass.
+        case outside
     }
 
     /// How far from a corner still counts as that corner. The drawn brackets use
@@ -167,8 +174,26 @@ final class RegionSelector: NSObject {
     /// Every draggable rectangle, in priority order - corners before edges, so a
     /// corner is never mistaken for the two sides that meet there.
     nonisolated static func zoneRects(
-        in bounds: CGRect
+        in bounds: CGRect, isRound: Bool = false
     ) -> [(zone: Zone, rect: CGRect)] {
+        if isRound {
+            let diameter = min(bounds.width, bounds.height)
+            let radius = diameter / 2
+            let size = min(cornerZone, diameter / 4)
+            guard radius > 0, size > 0 else { return [] }
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            func rect(_ point: CGPoint) -> CGRect {
+                CGRect(
+                    x: point.x - size / 2, y: point.y - size / 2,
+                    width: size, height: size)
+            }
+            return [
+                (.handle(.edge(.left)), rect(CGPoint(x: center.x - radius, y: center.y))),
+                (.handle(.edge(.right)), rect(CGPoint(x: center.x + radius, y: center.y))),
+                (.handle(.edge(.bottom)), rect(CGPoint(x: center.x, y: center.y - radius))),
+                (.handle(.edge(.top)), rect(CGPoint(x: center.x, y: center.y + radius))),
+            ]
+        }
         // Clamped to a third of each side so the zones cannot overlap on a small
         // rectangle, which would make one side unreachable.
         let corner = min(cornerZone, bounds.width / 3, bounds.height / 3)
@@ -214,7 +239,8 @@ final class RegionSelector: NSObject {
     /// What the point at `p` means. Buttons win over handles, because a click on
     /// Done sitting near an edge must still be Done.
     nonisolated static func zone(
-        at p: CGPoint, in bounds: CGRect, includeRotate: Bool = true
+        at p: CGPoint, in bounds: CGRect, includeRotate: Bool = true,
+        isRound: Bool = false
     ) -> Zone {
         if let zones = actionZones(in: bounds) {
             if zones.done.contains(p) { return .done }
@@ -225,10 +251,21 @@ final class RegionSelector: NSObject {
                 return entry.zone
             }
         }
-        for entry in zoneRects(in: bounds) where entry.rect.contains(p) {
+        for entry in zoneRects(in: bounds, isRound: isRound) where entry.rect.contains(p) {
             return entry.zone
         }
+        if isRound, !outlinePath(in: bounds, isRound: true).contains(p) {
+            return .outside
+        }
         return .interior
+    }
+
+    /// The visible outline. Keeping its construction here makes drawing and
+    /// tests use the exact same path instead of parallel circle decisions.
+    nonisolated static func outlinePath(
+        in bounds: CGRect, isRound: Bool
+    ) -> NSBezierPath {
+        isRound ? NSBezierPath(ovalIn: bounds) : NSBezierPath(rect: bounds)
     }
 
     /// What the pointer should look like at a point.
@@ -244,12 +281,14 @@ final class RegionSelector: NSObject {
     }
 
     nonisolated static func pointerStyle(
-        at p: CGPoint, in bounds: CGRect, includeRotate: Bool = true
+        at p: CGPoint, in bounds: CGRect, includeRotate: Bool = true,
+        isRound: Bool = false
     ) -> PointerStyle {
-        switch zone(at: p, in: bounds, includeRotate: includeRotate) {
+        switch zone(at: p, in: bounds, includeRotate: includeRotate, isRound: isRound) {
         case .done, .cancel, .scale, .rotate: .arrow
         case .handle(let handle): .resize(cursorPosition(for: handle))
         case .interior: .move
+        case .outside: .arrow
         }
     }
 
@@ -493,6 +532,7 @@ final class RegionSelector: NSObject {
         view.onScale = { [weak self] scale in self?.onScale?(scale) }
         view.onRotate = { [weak self] in self?.onRotate?() }
         view.currentFrame = { [weak self] in self?.window?.frame ?? .zero }
+        view.isRound = isRound
         window.contentView = view
         self.view = view
         self.window = window
@@ -681,6 +721,9 @@ private final class MarqueeView: NSView {
     var includeRotate: Bool = true {
         didSet { needsDisplay = true }
     }
+    var isRound: Bool = false {
+        didSet { needsDisplay = true }
+    }
 
     private enum Grab {
         case move
@@ -702,7 +745,9 @@ private final class MarqueeView: NSView {
         dragStartMouse = NSEvent.mouseLocation
         dragStartFrame = currentFrame?() ?? .zero
 
-        switch RegionSelector.zone(at: local, in: bounds, includeRotate: includeRotate) {
+        switch RegionSelector.zone(
+            at: local, in: bounds, includeRotate: includeRotate, isRound: isRound
+        ) {
         case .done:
             grab = nil
             onConfirm?()
@@ -720,6 +765,8 @@ private final class MarqueeView: NSView {
         case .interior:
             grab = .move
             Self.move.dragging.set()
+        case .outside:
+            grab = nil
         }
     }
 
@@ -777,7 +824,7 @@ private final class MarqueeView: NSView {
         // resizing, and the cursor should stay as the handle that is in hand.
         guard grab == nil else { return }
         Self.cursor(for: RegionSelector.pointerStyle(
-            at: point, in: bounds, includeRotate: includeRotate)).set()
+            at: point, in: bounds, includeRotate: includeRotate, isRound: isRound)).set()
     }
 
     private static func cursor(for style: RegionSelector.PointerStyle) -> NSCursor {
@@ -858,21 +905,39 @@ private final class MarqueeView: NSView {
         accent.withAlphaComponent(0.01).setFill()
         bounds.fill()
 
+        let outlineBounds = bounds.insetBy(dx: Self.lineWidth, dy: Self.lineWidth)
+        if isRound {
+            // The capture remains the surrounding square. Darkening its corners
+            // makes the circular glass, rather than the transport rectangle,
+            // the thing a person sees and grabs.
+            let dimmedCorners = NSBezierPath(rect: bounds)
+            dimmedCorners.append(RegionSelector.outlinePath(
+                in: outlineBounds, isRound: true))
+            dimmedCorners.windingRule = .evenOdd
+            NSColor.black.withAlphaComponent(0.34).setFill()
+            dimmedCorners.fill()
+        }
+
         // A dark hairline inside the accent stroke, so the outline reads over
         // light and dark content alike.
         NSColor.black.withAlphaComponent(0.5).setStroke()
-        let inner = NSBezierPath(rect: bounds.insetBy(
-            dx: Self.lineWidth, dy: Self.lineWidth))
+        let inner = RegionSelector.outlinePath(
+            in: outlineBounds, isRound: isRound)
         inner.lineWidth = 1
         inner.stroke()
 
         accent.setStroke()
-        let border = NSBezierPath(
-            rect: bounds.insetBy(dx: Self.lineWidth / 2, dy: Self.lineWidth / 2))
+        let border = RegionSelector.outlinePath(
+            in: bounds.insetBy(dx: Self.lineWidth / 2, dy: Self.lineWidth / 2),
+            isRound: isRound)
         border.lineWidth = Self.lineWidth
         border.stroke()
 
-        drawCornerBrackets(accent)
+        if isRound {
+            drawRoundHandles(accent)
+        } else {
+            drawCornerBrackets(accent)
+        }
         drawSizeLabel()
         drawActions()
     }
@@ -913,6 +978,27 @@ private final class MarqueeView: NSView {
                 x: atLeft ? corner.x : corner.x - thickness,
                 y: atBottom ? corner.y : corner.y - length,
                 width: thickness, height: length).fill()
+        }
+    }
+
+    /// Four grips sit at the cardinal points of the visible circle. They match
+    /// the round hit zones rather than advertising rectangular corners that do
+    /// not belong to the panel's glass.
+    private func drawRoundHandles(_ accent: NSColor) {
+        accent.setFill()
+        let diameter = min(bounds.width, bounds.height)
+        let radius = diameter / 2
+        let size = min(10, max(4, diameter / 18))
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        for point in [
+            CGPoint(x: center.x - radius, y: center.y),
+            CGPoint(x: center.x + radius, y: center.y),
+            CGPoint(x: center.x, y: center.y - radius),
+            CGPoint(x: center.x, y: center.y + radius),
+        ] {
+            NSBezierPath(ovalIn: CGRect(
+                x: point.x - size / 2, y: point.y - size / 2,
+                width: size, height: size)).fill()
         }
     }
 

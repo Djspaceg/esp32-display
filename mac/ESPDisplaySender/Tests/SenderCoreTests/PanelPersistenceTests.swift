@@ -14,7 +14,7 @@ final class PanelPersistenceTests: XCTestCase {
     /// that leaks into persistence shows up as a changed value rather than
     /// coincidentally matching the default.
     private func populatedSnapshot() -> PanelSnapshot {
-        PanelSnapshot(
+        var snapshot = PanelSnapshot(
             serviceName: "studio-display",
             displayName: "Studio Display",
             dateAdded: Date(timeIntervalSince1970: 1_690_000_000),
@@ -49,6 +49,10 @@ final class PanelPersistenceTests: XCTestCase {
             paused: true,
             sourceDescription: "Tiny Monitor",
             lastError: "gave up reaching this display")
+        snapshot.geometry = .panel172x320
+        snapshot.profile = "st7789"
+        snapshot.partition = "default-8m"
+        return snapshot
     }
 
     /// Asserts a snapshot carries no device-reported readings.
@@ -67,12 +71,9 @@ final class PanelPersistenceTests: XCTestCase {
         XCTAssertEqual(panel.freeHeap, 0, "freeHeap", file: file, line: line)
         XCTAssertEqual(panel.spacingMicros, 0, "spacingMicros", file: file, line: line)
         XCTAssertNil(panel.firmwareVersion, "firmwareVersion", file: file, line: line)
-        XCTAssertNil(panel.chip, "chip", file: file, line: line)
-        XCTAssertNil(panel.target, "target", file: file, line: line)
         XCTAssertNil(panel.currentSSID, "currentSSID", file: file, line: line)
         XCTAssertNil(panel.frameProtocolVersion, "frameProtocolVersion", file: file, line: line)
         XCTAssertNil(panel.controlProtocolVersion, "controlProtocolVersion", file: file, line: line)
-        XCTAssertEqual(panel.capabilitiesRaw, 0, "capabilitiesRaw", file: file, line: line)
         XCTAssertEqual(panel.uptimeSeconds, 0, "uptimeSeconds", file: file, line: line)
         XCTAssertEqual(panel.brightness, 0, "brightness", file: file, line: line)
         XCTAssertFalse(panel.flipped, "flipped", file: file, line: line)
@@ -96,6 +97,12 @@ final class PanelPersistenceTests: XCTestCase {
         XCTAssertEqual(record.usbHardwareID, "288485a1b2c3")
         XCTAssertEqual(record.address, "192.168.1.42")
         XCTAssertEqual(record.lastSeen, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(record.geometry, .panel172x320)
+        XCTAssertEqual(record.chip, "esp32s3")
+        XCTAssertEqual(record.target, "s3-185")
+        XCTAssertEqual(record.profile, "st7789")
+        XCTAssertEqual(record.partition, "default-8m")
+        XCTAssertEqual(record.capabilitiesRaw, 0x6F)
     }
 
     func testRestoredSnapshotHasNoTelemetry() {
@@ -108,6 +115,12 @@ final class PanelPersistenceTests: XCTestCase {
         XCTAssertEqual(restored.usbHardwareID, "288485a1b2c3")
         XCTAssertEqual(restored.address, "192.168.1.42")
         XCTAssertEqual(restored.lastSeen, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(restored.geometry, .panel172x320)
+        XCTAssertEqual(restored.chip, "esp32s3")
+        XCTAssertEqual(restored.target, "s3-185")
+        XCTAssertEqual(restored.profile, "st7789")
+        XCTAssertEqual(restored.partition, "default-8m")
+        XCTAssertEqual(restored.capabilitiesRaw, 0x6F)
         assertNoTelemetry(restored)
     }
 
@@ -147,16 +160,54 @@ final class PanelPersistenceTests: XCTestCase {
                     "framesSent", "framesShown", "framesDropped", "sendErrors",
                     "diffPercent", "brightness", "brightnessHigh", "flipped", "sleeping",
                     "idle", "paused", "discovered", "lastHeartbeatAt", "firmwareVersion",
-                    "chip", "target", "currentSSID", "networkConnected", "networkReportedAt", "announcedSSID", "announcedAt", "lastReplyAt", "capabilitiesRaw", "frameProtocolVersion",
+                    "currentSSID", "networkConnected", "networkReportedAt", "announcedSSID", "announcedAt", "lastReplyAt", "frameProtocolVersion",
                     "controlProtocolVersion", "sourceDescription", "lastError",
                     // A port is where a board is plugged in, never part of it.
                     "usbPort"] {
             XCTAssertFalse(json.contains("\"\(key)\""), "\(key) reached disk")
         }
         for key in ["serviceName", "displayName", "dateAdded", "hardwareID", "usbHardwareID",
-                    "address", "lastSeen"] {
+                    "address", "lastSeen", "geometry", "chip", "target", "profile",
+                    "partition", "capabilitiesRaw"] {
             XCTAssertTrue(json.contains("\"\(key)\""), "\(key) missing from disk")
         }
+    }
+
+    func testExactRememberedRegionSizeRecoversGeometry() throws {
+        let legacy = """
+            [{
+              "displayName": "travel-display",
+              "serviceName": "travel-display",
+              "source": {
+                "region": {
+                  "display": "Built-in Retina Display",
+                  "x": 10,
+                  "y": 20,
+                  "width": 344,
+                  "height": 640
+                }
+              }
+            }]
+            """
+        let record = try XCTUnwrap(JSONDecoder.espDisplay.decode(
+            [PersistedPanel].self, from: XCTUnwrap(legacy.data(using: .utf8))).first)
+
+        XCTAssertEqual(record.geometry, nil)
+        XCTAssertEqual(record.snapshot.geometry, .panel172x320)
+    }
+
+    func testExplicitNoScreenSurvivesPersistenceAndBlocksGeometryRecovery() {
+        var snapshot = populatedSnapshot()
+        snapshot.geometry = nil
+        snapshot.reportedNoScreen = true
+
+        let record = PersistedPanel(snapshot: snapshot)
+        let restored = record.snapshot
+
+        XCTAssertEqual(record.reportedNoScreen, true)
+        XCTAssertTrue(restored.reportedNoScreen)
+        XCTAssertTrue(restored.hasNoScreen)
+        XCTAssertNil(restored.geometry)
     }
 
     // MARK: migration
@@ -184,6 +235,7 @@ final class PanelPersistenceTests: XCTestCase {
                 "framesSent" : 128440,
                 "framesShown" : 128397,
                 "freeHeap" : 186624,
+                "geometry" : { "width" : 172, "height" : 320 },
                 "hardwareID" : "esp32c6-a1b2c3d4",
                 "idle" : true,
                 "lastHeartbeatAt" : "2023-11-14T22:14:10Z",
@@ -216,6 +268,7 @@ final class PanelPersistenceTests: XCTestCase {
         XCTAssertFalse(resaved.contains("usbPort"), resaved)
         XCTAssertEqual(restored.address, "192.168.1.42")
         XCTAssertEqual(restored.lastSeen, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(restored.geometry, .panel172x320)
         assertNoTelemetry(restored)
     }
 

@@ -66,6 +66,62 @@ final class OfflineSourceSelectionTests: XCTestCase {
 
         XCTAssertNil(manager.regionSelector.region)
         XCTAssertNil(manager.panels.first?.source.region)
+        XCTAssertEqual(
+            manager.operationOutcome?.message,
+            "This device has never reported its screen size. Connect it over USB "
+                + "or wait for its network advertisement to report a usable resolution.")
+    }
+
+    /// A record restored from disk can already know its resolution even when
+    /// no panel is currently advertising. This exercises the real action path,
+    /// with only the final AppKit presentation suppressed so the test never
+    /// orders a window in front of the person running it.
+    func testOfflineStoredGeometryAllowsRegionSelectionWithoutPresentingAWindow() throws {
+        let stored = """
+            [{
+              "displayName": "teeny",
+              "geometry": { "width": 172, "height": 320 },
+              "serviceName": "teeny",
+              "source": {
+                "region": {
+                  "display": "Remembered Display",
+                  "x": 10,
+                  "y": 20,
+                  "width": 344,
+                  "height": 640
+                }
+              }
+            }]
+            """
+        let records = try JSONDecoder.espDisplay.decode(
+            [PersistedPanel].self, from: XCTUnwrap(stored.data(using: .utf8)))
+        let manager = PanelManager(
+            previewPanels: [try XCTUnwrap(records.first).snapshot],
+            savedNetworkNames: [], usbSerialPorts: [])
+        manager.regionSelectorPresenter = { _ in }
+
+        manager.chooseRegion(for: "teeny")
+
+        XCTAssertNil(manager.operationOutcome)
+        XCTAssertEqual(manager.regionTarget, "teeny")
+        XCTAssertEqual(manager.geometry(of: "teeny"), .panel172x320)
+        manager.finishChoosingRegion()
+    }
+
+    func testOfflineStoredRoundCapabilityConfiguresARoundMarquee() {
+        var panel = PanelSnapshot(serviceName: "round", displayName: "round")
+        panel.geometry = PanelGeometry(width: 240, height: 240)
+        panel.capabilitiesRaw = DeviceProtocol.Capabilities.roundDisplay.rawValue
+        panel.source = .region(RegionSpec(
+            display: "Remembered Display", x: 10, y: 20, width: 480, height: 480))
+        let manager = PanelManager(
+            previewPanels: [panel], savedNetworkNames: [], usbSerialPorts: [])
+        manager.regionSelectorPresenter = { _ in }
+
+        manager.chooseRegion(for: "round")
+
+        XCTAssertTrue(manager.regionSelector.isRound)
+        manager.finishChoosingRegion()
     }
 
     func testRegionCanBeChosenWhileOffline() throws {

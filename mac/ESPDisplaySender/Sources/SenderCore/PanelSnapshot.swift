@@ -67,17 +67,22 @@ struct PanelSnapshot: Identifiable, Equatable {
     /// `esp32s3`, or `unknown` from a build that could not name its own. nil
     /// means the panel never sent the record, i.e. firmware older than it.
     ///
-    /// Discovery-scoped and deliberately not persisted: it is a fact about the
-    /// hardware, but the only thing that will use it is matching a firmware
-    /// bundle's images against this panel, and doing that against a token
-    /// remembered from a previous run would risk pushing an image chosen from
-    /// stale information. A panel has to be discovered to be pushed to anyway.
+    /// A fixed hardware identity, learned from mDNS or CFGSHOW and retained
+    /// with the device record. A live report replaces it when the device is
+    /// available again.
     var chip: String?
+    /// Current network identity evidence, cleared when the service leaves.
+    /// Firmware writes use these rather than the retained fields above.
+    var liveChip: String?
     /// Firmware release family from mDNS (`c3`, `c6`, `s3`, or `p4`).
-    /// Discovery-scoped and deliberately excluded from `PersistedPanel`.
+    /// Retained with the device record for offline presentation and bundle
+    /// matching. A live report replaces it.
     var target: String?
+    /// Current network family evidence, cleared when the service leaves.
+    var liveTarget: String?
     /// Runtime physical profile and partition evidence used with family/chip to
-    /// select embedded firmware. Both are discovery-scoped.
+    /// select embedded firmware. Both are retained with the record and replaced
+    /// by a fresh report.
     var profile: String? {
         didSet {
             if let profile, GeneratedBoardCatalog.encoderProfiles.contains(profile) {
@@ -85,6 +90,8 @@ struct PanelSnapshot: Identifiable, Equatable {
             }
         }
     }
+    /// Current network profile evidence, cleared when the service leaves.
+    var liveProfile: String?
     /// Whether a reported board profile is one with no screen (the bare XIAO
     /// ESP32-S3), from the board descriptors. An unknown or absent profile
     /// is not taken to have none.
@@ -98,7 +105,7 @@ struct PanelSnapshot: Identifiable, Equatable {
     var hasNoScreen: Bool { reportedNoScreen || Self.profileHasNoScreen(profile) }
     /// The firmware announced `res=0x0`: no screen, whatever its profile says
     /// (an unidentified board reports `auto`; a board whose panel did not come
-    /// up reports its own). Discovery-scoped like `geometry`.
+    /// up reports its own). A fresh no-screen report clears `geometry`.
     var reportedNoScreen = false
 
     /// The board has shown it has a knob this launch: by reporting a knob
@@ -106,24 +113,23 @@ struct PanelSnapshot: Identifiable, Equatable {
     /// with discovery, because the knob keeps working over the session.
     var knobReported = false
     var partition: String?
+    /// Current network partition evidence, cleared when the service leaves.
+    var livePartition: String?
     /// The panel's native screen size, from its `res` TXT record or from a known
     /// USB `board` identity. nil means neither source established a usable size.
     ///
     /// nil is a real answer and the region path treats it as one: it does not
-    /// guess. Discovery-scoped and not persisted, for the same reason as `chip`
-    /// - the region rectangle IS
-    /// persisted, so a geometry remembered from a previous run could reshape a
-    /// user's framing before the panel that justified it had said anything.
+    /// guess. A known geometry is retained with the device record, and a fresh
+    /// live report replaces it.
     var geometry: PanelGeometry?
     /// The network this panel reports it is set to join, read over USB with
     /// CFGSHOW ("" when none is set); nil until asked. The network it has
     /// joined, announced over WiFi, is `announcedSSID`. EINF carries neither:
     /// a fixed-length parser on the sender side would reject a longer packet
     /// outright (see the comment on `deviceproto` field additions).
-    /// Discovery-scoped and not persisted, for the same reason as
-    /// `chip`/`geometry`: it is a fact about what the device is doing right
-    /// now, and remembering a stale answer from a previous run would
-    /// misrepresent it.
+    /// Discovery-scoped and not persisted. Unlike saved `chip` and `geometry`,
+    /// it describes the network state the device was using at a point in time,
+    /// so restoring it would misrepresent an offline board as connected.
     var currentSSID: String?
     /// CFGSHOW's `connected=` beside it: whether the board has actually joined
     /// `currentSSID`. nil until asked, discovery-scoped like `currentSSID`.
@@ -224,6 +230,18 @@ struct PanelSnapshot: Identifiable, Equatable {
 
     var capabilities: DeviceProtocol.Capabilities {
         DeviceProtocol.Capabilities(rawValue: capabilitiesRaw)
+    }
+
+    /// Fixed details worth retaining across launches. Live telemetry remains
+    /// deliberately outside this projection.
+    var rememberedDetails: RememberedPanelDetails {
+        RememberedPanelDetails(
+            geometry: geometry,
+            chip: chip,
+            target: target,
+            profile: profile,
+            partition: partition,
+            capabilitiesRaw: capabilitiesRaw == 0 ? nil : capabilitiesRaw)
     }
 
     /// How long since a frame was last captured and sent, or nil if none ever

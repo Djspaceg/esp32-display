@@ -12,21 +12,19 @@ extension PanelManager {
     func noteDiscovery(_ devices: [DeviceBrowser.Device]) {
         let visible = Set(devices.map(\.name))
         var correctedRegion = false
+        var learnedFixedDetails = false
         unownedServiceNames.formIntersection(visible)
         for index in panels.indices {
             let isVisible = visible.contains(panels[index].serviceName)
             panels[index].discovered = isVisible
             if !isVisible {
-                // These values are evidence from this browse generation, not
-                // durable hardware facts. Clear them when the service leaves so
-                // a reboot into target-less firmware cannot inherit an earlier
-                // S3 target and pass an OTA safety check on stale metadata.
-                panels[index].chip = nil
-                panels[index].target = nil
-                panels[index].profile = nil
-                panels[index].partition = nil
-                panels[index].geometry = nil
-                panels[index].reportedNoScreen = false
+                // Connection-scoped announcements leave with the service. Fixed
+                // board facts stay on the saved record so an offline device can
+                // still be framed and described; a fresh report replaces them.
+                panels[index].liveChip = nil
+                panels[index].liveTarget = nil
+                panels[index].liveProfile = nil
+                panels[index].livePartition = nil
                 panels[index].announcedSSID = nil
                 panels[index].announcedAt = nil
             }
@@ -52,7 +50,11 @@ extension PanelManager {
         for device in devices where device.metadata.chip != nil {
             guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
             else { continue }
-            panels[index].chip = device.metadata.chip
+            if panels[index].chip != device.metadata.chip {
+                panels[index].chip = device.metadata.chip
+                learnedFixedDetails = true
+            }
+            panels[index].liveChip = device.metadata.chip
         }
         // The build travels with `fw`: a result that carries a version speaks
         // for the firmware announcing it, so its `src` (or lack of one) replaces
@@ -67,17 +69,38 @@ extension PanelManager {
         for device in devices where device.metadata.target != nil {
             guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
             else { continue }
-            panels[index].target = device.metadata.target
+            if panels[index].target != device.metadata.target {
+                panels[index].target = device.metadata.target
+                learnedFixedDetails = true
+            }
+            panels[index].liveTarget = device.metadata.target
         }
         for device in devices where device.metadata.profile != nil {
             guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
             else { continue }
-            panels[index].profile = device.metadata.profile
+            if panels[index].profile != device.metadata.profile {
+                panels[index].profile = device.metadata.profile
+                learnedFixedDetails = true
+            }
+            panels[index].liveProfile = device.metadata.profile
         }
         for device in devices where device.metadata.partition != nil {
             guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
             else { continue }
-            panels[index].partition = device.metadata.partition
+            if panels[index].partition != device.metadata.partition {
+                panels[index].partition = device.metadata.partition
+                learnedFixedDetails = true
+            }
+            panels[index].livePartition = device.metadata.partition
+        }
+        for device in devices where device.metadata.capabilities != nil {
+            guard let index = panels.firstIndex(where: { $0.serviceName == device.name }),
+                  let capabilities = device.metadata.capabilities
+            else { continue }
+            if panels[index].capabilitiesRaw != capabilities.rawValue {
+                panels[index].capabilitiesRaw = capabilities.rawValue
+                learnedFixedDetails = true
+            }
         }
         // The joined network, announced while the panel is on WiFi. Kept like
         // the records above when a later result omits it, and in its own field
@@ -97,15 +120,27 @@ extension PanelManager {
         for device in devices where device.metadata.reportsNoScreen {
             guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
             else { continue }
-            panels[index].reportedNoScreen = true
-            panels[index].geometry = nil
+            if !panels[index].reportedNoScreen {
+                panels[index].reportedNoScreen = true
+                learnedFixedDetails = true
+            }
+            if panels[index].geometry != nil {
+                panels[index].geometry = nil
+                learnedFixedDetails = true
+            }
         }
         for device in devices where device.metadata.geometry != nil {
             guard let index = panels.firstIndex(where: { $0.serviceName == device.name })
             else { continue }
             guard let geometry = device.metadata.geometry else { continue }
-            panels[index].reportedNoScreen = false
-            panels[index].geometry = geometry
+            if panels[index].reportedNoScreen {
+                panels[index].reportedNoScreen = false
+                learnedFixedDetails = true
+            }
+            if panels[index].geometry != geometry {
+                panels[index].geometry = geometry
+                learnedFixedDetails = true
+            }
             if let region = panels[index].source.region,
                !region.matchesAspect(of: geometry) {
                 let aligned = region.realigned(to: geometry)
@@ -119,8 +154,8 @@ extension PanelManager {
         }
         if correctedRegion {
             refreshPreviewDriver()
-            persistIfNeeded(force: true)
         }
+        if correctedRegion || learnedFixedDetails { persistIfNeeded(force: true) }
         sortPanels()
         if selectedServiceName == nil {
             selectedServiceName = panels.first?.serviceName

@@ -79,6 +79,29 @@ final class MarqueeConversionTests: XCTestCase {
     }
 }
 
+/// Round devices capture a square raster, but the person choosing a region sees
+/// the glass they are aiming at. The path itself is pure and needs no window.
+final class MarqueeOutlinePathTests: XCTestCase {
+
+    private let bounds = CGRect(x: 0, y: 0, width: 240, height: 240)
+
+    func testRoundDeviceOutlinePathIsACircle() {
+        let path = RegionSelector.outlinePath(in: bounds, isRound: true)
+
+        XCTAssertTrue(path.contains(CGPoint(x: 120, y: 120)))
+        XCTAssertFalse(
+            path.contains(CGPoint(x: 4, y: 4)),
+            "a corner of the square capture must be outside the visible circle")
+    }
+
+    func testRectangularDeviceOutlinePathIsARectangle() {
+        let path = RegionSelector.outlinePath(in: bounds, isRound: false)
+
+        XCTAssertTrue(path.contains(CGPoint(x: 120, y: 120)))
+        XCTAssertTrue(path.contains(CGPoint(x: 4, y: 4)))
+    }
+}
+
 /// The marquee window's configuration.
 ///
 /// These properties are load-bearing but invisible, so nothing looks obviously

@@ -113,6 +113,9 @@ extension PanelManager {
         }
         let awaitingIdentity = sessionAwaitsIdentity(status.serviceName)
         let liveCapture = sessions[status.serviceName]?.captureStatus
+        let detailsBefore = panels.first {
+            $0.serviceName == status.serviceName
+        }?.rememberedDetails
         updatePanel(status.serviceName) { panel in
             panel.lastSeen = status.updatedAt
             panel.lastHeartbeatAt = status.heartbeatAge.map {
@@ -160,7 +163,10 @@ extension PanelManager {
                 Self.apply(info, to: &panel, includeOrientation: false)
             }
         }
-        persistIfNeeded(force: reconciledIdentity)
+        let detailsChanged = detailsBefore != panels.first {
+            $0.serviceName == status.serviceName
+        }?.rememberedDetails
+        persistIfNeeded(force: reconciledIdentity || detailsChanged)
     }
 
     /// Publish network events immediately, independently of capture startup.
@@ -175,6 +181,7 @@ extension PanelManager {
         guard !supersededServiceNames.contains(serviceName) else { return }
         let now = telemetryNow()
         var reconciledIdentity = false
+        var shouldPersistFixedDetails = false
         switch event {
         case .heartbeat(let stats):
             // A first heartbeat, or one after a gap, can change what the window
@@ -197,12 +204,20 @@ extension PanelManager {
             let previousRotation = panels.first {
                 $0.serviceName == serviceName
             }?.rotation
+            let detailsBefore = panels.first {
+                $0.serviceName == serviceName
+            }?.rememberedDetails
             updatePanel(serviceName) { panel in
                 panel.lastSeen = now
                 panel.lastHeartbeatAt = now
                 panel.lastReplyAt = now
                 panel.lastError = nil
                 Self.apply(info, to: &panel, keepBrightness: keepBrightness)
+            }
+            if detailsBefore != panels.first(where: {
+                $0.serviceName == serviceName
+            })?.rememberedDetails {
+                shouldPersistFixedDetails = true
             }
             followReportedRotation(from: previousRotation, for: serviceName)
             // EINF arrives on connect, after a reboot, and every 2s after
@@ -289,7 +304,7 @@ extension PanelManager {
             operationOutcome = .failure("Camera authorization failed", message)
             updatePanel(serviceName) { $0.cameraStreaming = false }
         }
-        persistIfNeeded(force: reconciledIdentity)
+        persistIfNeeded(force: reconciledIdentity || shouldPersistFixedDetails)
     }
 
 

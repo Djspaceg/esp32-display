@@ -176,6 +176,11 @@ extension PanelManager {
             version != nil && otaReason == nil
             ? sessions[serviceName]?.resolvedAddress : nil
         let usbGeneration = usbDevice.map { usbPathGeneration($0.path) }
+        // A USB download-mode board cannot report a family itself. Its MAC is
+        // checked by esptool before any write, so the record's previously
+        // learned family is the only safe way to offer its recovery image.
+        // Network OTA and self-identifying USB paths use current evidence only.
+        let retainedDownloadModeIdentity = downloadModeDevice == nil ? nil : panel
 
         guard address != nil || usbDevice != nil else {
             if usbCandidate != nil {
@@ -204,10 +209,14 @@ extension PanelManager {
             displayName: panel.displayName,
             hardwareID: hardwareID,
             address: address,
-            chip: panel.chip ?? usbDevice?.chip,
-            target: panel.target ?? usbDevice?.target,
-            profile: panel.profile ?? usbDevice?.board,
-            partition: panel.partition ?? usbDevice?.partition,
+            chip: panel.liveChip ?? identifiedDevice?.chip
+                ?? retainedDownloadModeIdentity?.chip,
+            target: panel.liveTarget ?? identifiedDevice?.target
+                ?? retainedDownloadModeIdentity?.target,
+            profile: panel.liveProfile ?? identifiedDevice?.board
+                ?? retainedDownloadModeIdentity?.profile,
+            partition: panel.livePartition ?? identifiedDevice?.partition
+                ?? retainedDownloadModeIdentity?.partition,
             firmwareVersion: version,
             firmwareSource: panel.firmwareVersion != nil
                 ? panel.currentFirmwareSource

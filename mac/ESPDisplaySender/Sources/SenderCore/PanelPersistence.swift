@@ -3,14 +3,10 @@ import SenderProtocol
 
 /// The durable half of a panel record.
 ///
-/// Only identity and user-chosen settings live here. Everything the device
-/// reports about itself — signal strength, uptime, free heap, pacing, frame
-/// counters, brightness, flip, sleep, and pause state, plus the negotiated
-/// protocol versions and capability bits — is deliberately excluded, because
-/// restoring those from disk presents a reading taken minutes or weeks ago as
-/// if it were current. A field belongs here only if the user set it, if it is
-/// needed to recognise the same panel again, or if it records the local record's
-/// own lifecycle.
+/// Identity, user settings, and immutable board facts live here. Momentary
+/// readings such as signal strength, uptime, free heap, pacing, frame counters,
+/// brightness, flip, sleep, and pause state remain live-only, because restoring
+/// those from disk presents old telemetry as current.
 struct PersistedPanel: Codable, Equatable {
     /// Bonjour service name. Still the live routing key, so it is stored to
     /// reattach a record to a session before EINF arrives with the hardware ID.
@@ -32,6 +28,18 @@ struct PersistedPanel: Codable, Equatable {
     var address: String?
     /// When the panel was last heard from, so "last seen" survives a restart.
     var lastSeen: Date?
+    /// Fixed hardware facts learned from mDNS, CFGSHOW, or EINF. Each is
+    /// optional so old records decode and older app versions ignore these keys.
+    /// A new live report replaces these saved values.
+    var geometry: PanelGeometry?
+    var chip: String?
+    var target: String?
+    var profile: String?
+    var partition: String?
+    var capabilitiesRaw: UInt32?
+    /// `true` only when the device explicitly reported `res=0x0`. Optional so
+    /// old records continue to mean "not reported".
+    var reportedNoScreen: Bool?
     /// What the user chose this panel should show, absent for automatic. Stored
     /// in the same shape as a `devices.json` entry.
     var source: SourceSpec?
@@ -62,6 +70,14 @@ struct PersistedPanel: Codable, Equatable {
             ? nil : snapshot.usbSerialNumbers
         address = snapshot.address
         lastSeen = snapshot.lastSeen
+        let details = snapshot.rememberedDetails
+        geometry = details.geometry
+        chip = details.chip
+        target = details.target
+        profile = details.profile
+        partition = details.partition
+        capabilitiesRaw = details.capabilitiesRaw
+        reportedNoScreen = snapshot.reportedNoScreen ? true : nil
         source = snapshot.source.spec
         idleText = snapshot.idleText.isEmpty ? nil : snapshot.idleText
         gesturePreset = snapshot.gesturePreset == .standard
@@ -87,6 +103,17 @@ struct PersistedPanel: Codable, Equatable {
             address: address,
             usbHardwareID: usbHardwareID,
             lastSeen: lastSeen)
+        panel.reportedNoScreen = reportedNoScreen ?? false
+        if !panel.reportedNoScreen {
+            panel.geometry = geometry
+                ?? profile.flatMap { GeneratedBoardCatalog.geometryByProfile[$0] }
+                ?? Self.geometryRecovered(from: source)
+        }
+        panel.chip = chip
+        panel.target = target
+        panel.profile = profile
+        panel.partition = partition
+        panel.capabilitiesRaw = capabilitiesRaw ?? 0
         panel.usbSerialNumbers = usbSerialNumbers ?? []
         panel.source = PanelSource(source)
         panel.idleText = idleText ?? ""
@@ -101,6 +128,40 @@ struct PersistedPanel: Codable, Equatable {
         panel.speakerVolume = PanelSpeakerVolume.clamped(
             speakerVolume ?? PanelSpeakerVolume.default)
         return panel
+    }
+
+    /// Recover only an exact whole-number region scale. A freely resized
+    /// rectangle supplies merely an aspect ratio, which is not enough evidence
+    /// to invent a panel resolution.
+    private static func geometryRecovered(from source: SourceSpec?) -> PanelGeometry? {
+        guard let region = PanelSource(source).region else { return nil }
+        let candidates = Set(GeneratedBoardCatalog.geometryByProfile.values).filter {
+            geometry in
+            let horizontal = region.width / CGFloat(geometry.width)
+            let vertical = region.height / CGFloat(geometry.height)
+            let scale = horizontal.rounded()
+            return scale >= 1
+                && abs(horizontal - scale) < 0.001
+                && abs(vertical - scale) < 0.001
+        }
+        return candidates.count == 1 ? candidates.first : nil
+    }
+}
+
+/// Facts that describe a board rather than its momentary connection or
+/// telemetry. Kept separate from `PersistedPanel` so runtime paths can decide
+/// whether a newly learned fixed fact warrants an immediate save.
+struct RememberedPanelDetails: Equatable {
+    var geometry: PanelGeometry?
+    var chip: String?
+    var target: String?
+    var profile: String?
+    var partition: String?
+    var capabilitiesRaw: UInt32?
+
+    var isEmpty: Bool {
+        geometry == nil && chip == nil && target == nil && profile == nil
+            && partition == nil && capabilitiesRaw == nil
     }
 }
 

@@ -84,14 +84,24 @@ extension PanelManager {
         regionSelector.excludedDisplays = coveredDisplayNames
 
         let panel = panels.first { $0.serviceName == serviceName }
+        if panel?.hasNoScreen == true {
+            operationOutcome = .failure(
+                "No screen",
+                "This device reports that it has no screen, so there is no region to select.")
+            return
+        }
         guard let geometry = panel?.geometry else {
             operationOutcome = .failure(
                 "Screen size unknown",
-                "Connect this device over USB or wait for its network advertisement "
-                    + "to report a usable resolution before choosing a region.")
+                "This device has never reported its screen size. Connect it over USB "
+                    + "or wait for its network advertisement to report a usable resolution.")
             return
         }
         regionTarget = serviceName
+        // The capture remains a square for a round panel, but its visible
+        // marquee follows the glass. `previewShape` also reads retained
+        // capabilities, so this works while the panel is offline.
+        regionSelector.isRound = panel?.previewShape == .circle
         // Remembered whole, not just the rectangle: Escape has to be able to put
         // back a source that was not a region at all.
         sourceBeforeRegion = panel?.source
@@ -121,7 +131,11 @@ extension PanelManager {
         apply(region, to: serviceName)
         regionSelector.activeScale = region.matchingScale(geometry: geometry)
         regionSelector.allowsRotate = !rectangular
-        regionSelector.show(region)
+        if let regionSelectorPresenter {
+            regionSelectorPresenter(region)
+        } else {
+            regionSelector.show(region)
+        }
     }
 
     /// Take the marquee away. The region stays in force as the panel's source.

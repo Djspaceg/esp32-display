@@ -220,6 +220,7 @@ final class DiscoveryMetadataTests: XCTestCase {
         let port = "/dev/cu.example"
         var panel = PanelSnapshot(serviceName: "round", displayName: "round")
         panel.hardwareID = hardwareID
+        panel.reportedNoScreen = true
         let manager = PanelManager(
             previewPanels: [panel], savedNetworkNames: [], usbSerialPorts: [port])
 
@@ -230,6 +231,7 @@ final class DiscoveryMetadataTests: XCTestCase {
 
         XCTAssertEqual(
             manager.panels[0].geometry, PanelGeometry(width: 466, height: 466))
+        XCTAssertFalse(manager.panels[0].reportedNoScreen)
     }
 
     func testUSBIdentityDoesNotGuessAnUnrecognizedBoardGeometry() {
@@ -352,7 +354,7 @@ final class DiscoveryMetadataTests: XCTestCase {
         XCTAssertEqual(manager.panels[0].target, "s3-185")
     }
 
-    func testDisappearanceStartsANewMetadataGeneration() {
+    func testDisappearanceRetainsSavedFixedDetails() {
         let manager = PanelManager(
             previewPanels: [PanelSnapshot(
                 serviceName: "espdisplay-amoled", displayName: "espdisplay-amoled")],
@@ -369,19 +371,59 @@ final class DiscoveryMetadataTests: XCTestCase {
         XCTAssertEqual(manager.panels[0].geometry, PanelGeometry(width: 360, height: 360))
 
         manager.noteDiscovery([])
-        XCTAssertNil(manager.panels[0].chip)
-        XCTAssertNil(manager.panels[0].target)
-        XCTAssertNil(manager.panels[0].geometry)
+        XCTAssertEqual(manager.panels[0].chip, "esp32s3")
+        XCTAssertEqual(manager.panels[0].target, "s3-185")
+        XCTAssertEqual(manager.panels[0].geometry, PanelGeometry(width: 360, height: 360))
+        XCTAssertNil(manager.panels[0].liveChip)
+        XCTAssertNil(manager.panels[0].liveTarget)
 
-        // Reappearing on target-less firmware is a new answer, not permission
-        // to reuse the previous same-chip S3 target.
+        // A metadata-light reappearance is not a contradiction. Keep the fixed
+        // record until a field is explicitly reported with a different value.
         manager.noteDiscovery([
             DeviceBrowser.Device(
                 name: "espdisplay-amoled", endpoint: endpoint,
                 metadata: ServiceMetadata(txtRecords: ["chip": "esp32s3"])),
         ])
         XCTAssertEqual(manager.panels[0].chip, "esp32s3")
-        XCTAssertNil(manager.panels[0].target)
+        XCTAssertEqual(manager.panels[0].target, "s3-185")
+    }
+
+    func testFreshAdvertisementOverridesSavedFixedDetails() {
+        var saved = PanelSnapshot(
+            serviceName: "espdisplay-amoled", displayName: "espdisplay-amoled")
+        saved.geometry = .panel172x320
+        saved.chip = "esp32c6"
+        saved.target = "c6"
+        saved.profile = "st7789"
+        saved.partition = "default-8m"
+        saved.capabilitiesRaw = DeviceProtocol.Capabilities.roundDisplay.rawValue
+        let manager = PanelManager(
+            previewPanels: [saved], savedNetworkNames: [], usbSerialPorts: [])
+
+        manager.noteDiscovery([
+            DeviceBrowser.Device(
+                name: "espdisplay-amoled", endpoint: service("espdisplay-amoled"),
+                metadata: ServiceMetadata(txtRecords: [
+                    "res": "466x466",
+                    "chip": "esp32s3",
+                    "target": "s3-175",
+                    "profile": "co5300",
+                    "partition": "universal-8m-doom-saves-ota",
+                    "caps": "00000000",
+                ])),
+        ])
+
+        XCTAssertEqual(manager.panels[0].geometry, PanelGeometry(width: 466, height: 466))
+        XCTAssertEqual(manager.panels[0].chip, "esp32s3")
+        XCTAssertEqual(manager.panels[0].target, "s3-175")
+        XCTAssertEqual(manager.panels[0].profile, "co5300")
+        XCTAssertEqual(manager.panels[0].partition, "universal-8m-doom-saves-ota")
+        XCTAssertEqual(manager.panels[0].capabilitiesRaw, 0)
+        XCTAssertEqual(manager.panels[0].liveChip, "esp32s3")
+        XCTAssertEqual(manager.panels[0].liveTarget, "s3-175")
+        XCTAssertEqual(manager.panels[0].liveProfile, "co5300")
+        XCTAssertEqual(
+            manager.panels[0].livePartition, "universal-8m-doom-saves-ota")
     }
 
     func testChipArrivesOnAPanelThatWasAlreadyInTheList() {

@@ -12,7 +12,7 @@ import Foundation
 ///
 /// The last band may be shorter than the others when height does not divide
 /// evenly (e.g. 466x466: every band is 1 row, all uniform).
-public struct PanelGeometry: Hashable, Sendable {
+public struct PanelGeometry: Codable, Hashable, Sendable {
     public let width: Int
     public let height: Int
 

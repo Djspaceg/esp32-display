@@ -284,55 +284,69 @@ extension PanelManager {
             if learned { persistIfNeeded(force: true) }
         }
         var rotationBefore: (serviceName: String, rotation: Int)?
-        if let status = serialStatus,
-           let panelIndex = panels.firstIndex(where: {
-               stableHardwareID(of: $0) == canonicalID
-           }) {
-            if let version = status.firmwareVersion, !version.isEmpty {
-                panels[panelIndex].firmwareVersion = version
-                // Written even when nil: this reply came from the stream
-                // firmware that is running now, so a missing src= means this
-                // build does not name itself, not that an older answer stands.
-                panels[panelIndex].noteFirmwareSource(
-                    status.firmwareSource, reportedWith: version)
-            }
-            // Kept as reported: "" is the board saying no network is set, which
-            // is an answer, where nil is not having asked.
-            panels[panelIndex].currentSSID = status.currentSSID
-            panels[panelIndex].networkConnected = status.networkConnected
-            panels[panelIndex].networkReportedAt = Date()
-            if let rssi = status.rssi { panels[panelIndex].rssi = rssi }
-            rotationBefore = (
-                panels[panelIndex].serviceName, panels[panelIndex].rotation)
-            if let rotation = status.rotation {
-                panels[panelIndex].rotation = rotation
-                panels[panelIndex].flipped = rotation == 2
-            } else if let flipped = status.flipped {
-                panels[panelIndex].flipped = flipped
-                panels[panelIndex].rotation = flipped ? 2 : 0
-            }
-            sessions[panels[panelIndex].serviceName]?.setPanelRotation(
-                panels[panelIndex].rotation)
-            if let level = status.brightnessLevel {
-                panels[panelIndex].brightness = level
-            }
-            if let high = status.brightnessHigh {
-                panels[panelIndex].brightnessHigh = high
-            }
-            if let manuallyOff = status.manuallyOff {
-                panels[panelIndex].manuallyOff = manuallyOff
-            }
+        var learnedFixedDetails = false
+        if let panelIndex = panels.firstIndex(where: {
+            stableHardwareID(of: $0) == canonicalID
+        }) {
+            let before = panels[panelIndex].rememberedDetails
             if let target, !target.isEmpty { panels[panelIndex].target = target }
             if let board, !board.isEmpty { panels[panelIndex].profile = board }
             if let chip, !chip.isEmpty { panels[panelIndex].chip = chip }
             if let partition, !partition.isEmpty {
                 panels[panelIndex].partition = partition
             }
+            if let status = serialStatus {
+                if let version = status.firmwareVersion, !version.isEmpty {
+                    panels[panelIndex].firmwareVersion = version
+                    // Written even when nil: this reply came from the stream
+                    // firmware that is running now, so a missing src= means this
+                    // build does not name itself, not that an older answer stands.
+                    panels[panelIndex].noteFirmwareSource(
+                        status.firmwareSource, reportedWith: version)
+                }
+                // Kept as reported: "" is the board saying no network is set, which
+                // is an answer, where nil is not having asked.
+                panels[panelIndex].currentSSID = status.currentSSID
+                panels[panelIndex].networkConnected = status.networkConnected
+                panels[panelIndex].networkReportedAt = Date()
+                if let rssi = status.rssi { panels[panelIndex].rssi = rssi }
+                rotationBefore = (
+                    panels[panelIndex].serviceName, panels[panelIndex].rotation)
+                if let rotation = status.rotation {
+                    panels[panelIndex].rotation = rotation
+                    panels[panelIndex].flipped = rotation == 2
+                } else if let flipped = status.flipped {
+                    panels[panelIndex].flipped = flipped
+                    panels[panelIndex].rotation = flipped ? 2 : 0
+                }
+                sessions[panels[panelIndex].serviceName]?.setPanelRotation(
+                    panels[panelIndex].rotation)
+                if let level = status.brightnessLevel {
+                    panels[panelIndex].brightness = level
+                }
+                if let high = status.brightnessHigh {
+                    panels[panelIndex].brightnessHigh = high
+                }
+                if let manuallyOff = status.manuallyOff {
+                    panels[panelIndex].manuallyOff = manuallyOff
+                }
+                if let capabilities = status.capabilities {
+                    panels[panelIndex].capabilitiesRaw = capabilities.rawValue
+                }
+            }
+            learnedFixedDetails = before != panels[panelIndex].rememberedDetails
         }
         if let panelIndex = panels.firstIndex(where: {
             stableHardwareID(of: $0) == canonicalID
         }), let board, let geometry = GeneratedBoardCatalog.geometryByProfile[board] {
-            panels[panelIndex].geometry = geometry
+            if panels[panelIndex].reportedNoScreen {
+                panels[panelIndex].reportedNoScreen = false
+                learnedFixedDetails = true
+            }
+            if panels[panelIndex].geometry != geometry {
+                panels[panelIndex].geometry = geometry
+                learnedFixedDetails = true
+            }
             if let region = panels[panelIndex].source.region,
                !region.matchesAspect(of: geometry) {
                 let aligned = region.realigned(to: geometry)
@@ -340,7 +354,7 @@ extension PanelManager {
                 panels[panelIndex].sourceDescription = PanelSource.region(aligned).label
                 sessions[panels[panelIndex].serviceName]?.useRegion(aligned)
                 refreshPreviewDriver()
-                persistIfNeeded(force: true)
+                learnedFixedDetails = true
             }
         }
         // After the geometry above, which is what says the glass is rectangular.
@@ -352,6 +366,7 @@ extension PanelManager {
             // The offline viewfinder takes its frame shape from the rotation.
             refreshPreviewDriver()
         }
+        if learnedFixedDetails { persistIfNeeded(force: true) }
         sortPanels()
     }
 

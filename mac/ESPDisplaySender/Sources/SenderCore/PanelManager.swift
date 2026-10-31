@@ -134,6 +134,10 @@ final class PanelManager: ObservableObject {
     var previewVisible = false
     /// The marquee, and which panel it is currently drawing a region for.
     let regionSelector = RegionSelector()
+    /// Test seam for the marquee's visible window. Production leaves this nil
+    /// and presents the selector; tests can exercise the real selection path
+    /// without ordering a window in front of the person at the keyboard.
+    var regionSelectorPresenter: ((RegionSpec) -> Void)?
     var regionTarget: String?
     /// What the panel was showing before the marquee opened, so Escape can put it
     /// back.
