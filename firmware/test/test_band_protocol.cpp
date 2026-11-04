@@ -448,6 +448,7 @@ int main() {
     CHECK(source.find("blsurvey=") != std::string::npos);
     CHECK(source.find("\"CFGQUIET \"") != std::string::npos);
     CHECK(source.find("quiet=%d") != std::string::npos);
+    CHECK(source.find("parseInputMapCommand") != std::string::npos);
     CHECK(source.find("GAME_QUIET_KEY") != std::string::npos);
     CHECK(source.find(
               "automaticRotationEnabled, automaticRotation, "
@@ -469,6 +470,31 @@ int main() {
 
   // --- serial brightness grammar and CFGSHOW extension
   {
+    uint8_t map[deviceproto::INPUT_COUNT] = {};
+    size_t mapCount = 0;
+    uint8_t mapFlags = 0;
+    CHECK(serialcfg::parseInputMapCommand(
+        "1111111111345600|1", map, sizeof(map),
+        deviceproto::INPUT_FUNCTION_LAST, mapCount, mapFlags));
+    CHECK_EQ(mapCount, deviceproto::INPUT_COUNT);
+    CHECK_EQ(map[9], (uint8_t)deviceproto::InputFunction::Sender);
+    CHECK_EQ(map[10], (uint8_t)deviceproto::InputFunction::WifiSelector);
+    CHECK_EQ(mapFlags, deviceproto::INPUT_MAP_FLAG_COUNT_PRESSES);
+    CHECK(serialcfg::parseInputMapCommand(
+        "default", map, sizeof(map), deviceproto::INPUT_FUNCTION_LAST,
+        mapCount, mapFlags));
+    CHECK_EQ(mapCount, 0);
+    CHECK_EQ(mapFlags, 0);
+    const char *invalidInputMaps[] = {
+        "", "|1", "1111111111345600|", "1111111111345600|256",
+        "1111111111345600|x", "8111111111345600",
+    };
+    for (const char *invalid : invalidInputMaps) {
+      CHECK(!serialcfg::parseInputMapCommand(
+          invalid, map, sizeof(map), deviceproto::INPUT_FUNCTION_LAST,
+          mapCount, mapFlags));
+    }
+
     uint8_t level = 77;
     CHECK(serialcfg::parseBrightness("CFGBRIGHT 1", level));
     CHECK(level == 1);

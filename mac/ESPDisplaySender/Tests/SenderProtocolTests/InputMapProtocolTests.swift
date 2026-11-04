@@ -38,6 +38,23 @@ final class InputMapProtocolTests: XCTestCase {
         XCTAssertEqual([UInt8](DeviceProtocol.inputMapPacket(codes)), expected)
     }
 
+    func testUSBMapCommandCarriesEveryCodeAndFlags() {
+        typealias G = DeviceProtocol.TouchGesture
+        var codes: [G: DeviceProtocol.BoardFunctionCode] = Dictionary(
+            uniqueKeysWithValues: G.allCases.map { ($0, .sender) })
+        codes[.tap] = .statusScreen
+        codes[.bootSinglePress] = .sender
+        codes[.bootDoublePress] = .wifiSelector
+        codes[.bootTriplePress] = .bootMenu
+        codes[.bootLongPress] = .rotate180
+        codes[.bootExtraLongPress] = .displayPower
+        codes[.powerKeyPress] = .nothing
+        codes[.powerKeyLongPress] = .nothing
+        let command = ConfigCommands.setInputMap(
+            codes, flags: DeviceProtocol.inputMapFlagCountPresses)
+        XCTAssertEqual(command, "CFGINMAP 2111111111345600|1")
+    }
+
     private func report(
         count: UInt8 = 16, inputs: UInt32 = 0x0001_FC7E, functions: UInt32 = 0xFF,
         current: [UInt8]? = nil, defaults: [UInt8]? = nil, magic: String = "EINP",

@@ -179,6 +179,20 @@ public enum ConfigCommands {
         "CFGAUTOROT \(enabled ? 1 : 0)"
     }
 
+    /// `CFGINMAP <one function digit per input>|<EMAP flags>`. The command is
+    /// the USB spelling of an EMAP packet, so an offline device receives the
+    /// exact map and flags the WiFi path would have sent.
+    public static func setInputMap(
+        _ codes: [DeviceProtocol.TouchGesture: DeviceProtocol.BoardFunctionCode],
+        flags: UInt8
+    ) -> String {
+        let map = (1...DeviceProtocol.inputCount).map { raw in
+            let input = DeviceProtocol.TouchGesture(rawValue: UInt8(raw))
+            return String((input.flatMap { codes[$0] } ?? .nothing).rawValue)
+        }.joined()
+        return "CFGINMAP \(map)|\(flags)"
+    }
+
     public static func setBrightnessLevel(_ level: Int) -> String? {
         guard DeviceProtocol.brightnessLevelRange.contains(level) else { return nil }
         return "CFGBRIGHT \(level)"

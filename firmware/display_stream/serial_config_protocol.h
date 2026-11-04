@@ -159,6 +159,40 @@ inline bool parseBrightness(const char *line, uint8_t &level) {
   return true;
 }
 
+/// `CFGINMAP`'s value: `default`, or one input-function digit per input,
+/// optionally followed by `|<EMAP flags>`. The flag value is deliberately a
+/// byte rather than a list of known bits: `parseInputMap` below it is the
+/// version-aware owner that masks unsupported flags, just as it does for an
+/// EMAP packet received over WiFi.
+inline bool parseInputMapCommand(const char *value, uint8_t *functions,
+                                 size_t capacity, uint8_t maxFunction,
+                                 size_t &count, uint8_t &flags) {
+  count = 0;
+  flags = 0;
+  if (value == nullptr) return false;
+  if (strcmp(value, "default") == 0) return true;
+  for (; value[count] != 0 && value[count] != '|'; ++count) {
+    if (count >= capacity || value[count] < '0' || value[count] > '9' ||
+        (uint8_t)(value[count] - '0') > maxFunction) {
+      return false;
+    }
+    functions[count] = (uint8_t)(value[count] - '0');
+  }
+  if (count == 0) return false;
+  if (value[count] == 0) return true;
+  const char *cursor = value + count + 1;
+  if (*cursor < '0' || *cursor > '9') return false;
+  unsigned parsed = 0;
+  do {
+    parsed = parsed * 10U + (unsigned)(*cursor - '0');
+    if (parsed > 255U) return false;
+    cursor++;
+  } while (*cursor >= '0' && *cursor <= '9');
+  if (*cursor != 0) return false;
+  flags = (uint8_t)parsed;
+  return true;
+}
+
 struct BrightnessLevels {
   uint8_t low;
   uint8_t high;

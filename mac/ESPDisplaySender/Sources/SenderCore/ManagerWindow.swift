@@ -1671,6 +1671,8 @@ struct PanelDetailView: View {
         if panel.inputReport != nil, !panel.boardMapIsCurrent {
             return panel.isOnline
                 ? "Sending these assignments to the device\u{2026}"
+                : manager.verifiedUSBDevice(for: panel.serviceName) != nil
+                    ? "Saving these assignments to the device over USB."
                 : "These assignments are sent when the device next connects."
         }
         return nil

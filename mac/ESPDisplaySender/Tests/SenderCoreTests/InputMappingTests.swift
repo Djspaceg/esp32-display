@@ -252,6 +252,41 @@ final class InputMappingTests: XCTestCase {
         XCTAssertTrue(panel.inputAssignments.isEmpty)
     }
 
+    /// A guest network can associate the board without accepting UDP from this
+    /// Mac. In that state the app must persist an edited map through the
+    /// already verified USB endpoint instead of waiting for a session that can
+    /// never form.
+    @MainActor
+    func testOfflineMapIsSavedOverAVerifiedUSBConnection() async {
+        let path = "/dev/cu.usbmodem-map-test"
+        var panel = reportingPanel()
+        panel.hardwareID = "020000123456"
+        panel.usbHardwareID = panel.hardwareID
+        let subject = PanelManager(
+            previewPanels: [panel], savedNetworkNames: [], usbSerialPorts: [path])
+        let commands = LockedBox<[String]>([])
+        subject.usbControlSender = { command, _, _ in
+            commands.update { $0.append(command) }
+            return .success("CFGOK inmap=1111111111345600")
+        }
+        subject.usbControlReprobe = { _, _ in }
+        subject.noteUSBIdentity(
+            path: path,
+            identity: WifiConfigUI.usbIdentity(from:
+                "CFGINFO name64=UGFuZWw= id=020000123456 ssid64= ssid= "
+                    + "caps=00800000"),
+            generation: subject.usbPathGeneration(path))
+
+        subject.setInputFunction(
+            .mac(.cycleSource(forward: true)), for: .bootSinglePress, on: "panel")
+        for _ in 0..<50 where commands.get().isEmpty
+            || subject.panels.first?.boardMapIsCurrent != true {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(commands.get(), ["CFGINMAP 1111111111345600|1"])
+        XCTAssertTrue(subject.panels.first?.boardMapIsCurrent == true)
+    }
+
     // MARK: dispatch
 
     /// A BOOT press the map gave this Mac arrives like a gesture and runs its

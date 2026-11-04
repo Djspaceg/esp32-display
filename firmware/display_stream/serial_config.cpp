@@ -862,33 +862,22 @@ static void processConfigLine(char *line) {
   } else if (strncmp(line, "CFGINMAP ", 9) == 0) {
     // Bench: set the input map without a sender, exactly as an EMAP would.
     // CFGINMAP <one digit per input from 1, each a deviceproto::InputFunction>
-    // or CFGINMAP default. Inputs past the digits keep their defaults.
+    // [|<EMAP flags>] or CFGINMAP default. Inputs past the digits keep their
+    // defaults.
     const char *arg = line + 9;
     uint8_t packet[deviceproto::INPUT_MAP_HEADER_BYTES + deviceproto::INPUT_COUNT];
     memcpy(packet, "EMAP", 4);
     packet[4] = deviceproto::INPUT_MAP_VERSION;
-    packet[6] = 0;
     packet[7] = 0;
     size_t count = 0;
-    bool valid = true;
-    if (strcmp(arg, "default") != 0) {
-      for (; arg[count] != '\0'; ++count) {
-        if (count >= deviceproto::INPUT_COUNT || arg[count] < '0' ||
-            arg[count] > '9') {
-          valid = false;
-          break;
-        }
-        packet[deviceproto::INPUT_MAP_HEADER_BYTES + count] =
-            (uint8_t)(arg[count] - '0');
-      }
-      valid = valid && count > 0;
-    }
+    uint8_t flags = 0;
+    const bool valid = serialcfg::parseInputMapCommand(
+        arg, packet + deviceproto::INPUT_MAP_HEADER_BYTES,
+        deviceproto::INPUT_COUNT, deviceproto::INPUT_FUNCTION_LAST, count, flags);
     packet[5] = (uint8_t)count;
+    packet[6] = flags;
     if (!valid || !offerInputMap(packet, deviceproto::INPUT_MAP_HEADER_BYTES + count)) {
-      configSerial().printf(
-          "CFGERR expected: CFGINMAP default | CFGINMAP <1-%u digits 0-%u>\n",
-          (unsigned)deviceproto::INPUT_COUNT,
-          (unsigned)deviceproto::INPUT_FUNCTION_LAST);
+      configSerial().println("CFGERR inmap");
     } else {
       const bool saved = applyPendingInputMap(true);
       char text[deviceproto::INPUT_COUNT + 1];

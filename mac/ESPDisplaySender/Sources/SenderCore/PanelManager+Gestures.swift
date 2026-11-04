@@ -244,15 +244,46 @@ extension PanelManager {
     /// up runs its defaults for anyone else until they send their own).
     /// Called on every EINP (every two seconds) and on each change, so a map
     /// lost to a dropped datagram is put back within one report, and nothing
-    /// is sent while the two agree.
+    /// is sent while the two agree. When the WiFi session cannot form but the
+    /// board is verified on USB, serial CFGINMAP persists the same full map.
     func syncInputMap(for serviceName: String) {
-        guard let session = sessions[serviceName],
-              let panel = panels.first(where: { $0.serviceName == serviceName }),
+        guard let panel = panels.first(where: { $0.serviceName == serviceName }),
               panel.capabilities.contains(.inputMap), panel.boardMapIsNameable,
               !panel.boardMapIsCurrent
         else { return }
-        session.sendInputMap(DeviceProtocol.inputMapPacket(
-            panel.boardCodes, flags: panel.boardFlags))
+        let codes = panel.boardCodes
+        let flags = panel.boardFlags
+        if let session = sessions[serviceName] {
+            session.sendInputMap(DeviceProtocol.inputMapPacket(codes, flags: flags))
+            return
+        }
+        guard let path = verifiedUSBDevice(for: serviceName)?.path else { return }
+        queueUSBControl(
+            ConfigCommands.setInputMap(codes, flags: flags),
+            path: path, serviceName: serviceName,
+            onSuccess: { [weak self] in
+                self?.markInputMapCurrent(codes, flags: flags, for: serviceName)
+            })
+    }
+
+    private func markInputMapCurrent(
+        _ codes: [DeviceProtocol.TouchGesture: DeviceProtocol.BoardFunctionCode],
+        flags: UInt8,
+        for serviceName: String
+    ) {
+        updatePanel(serviceName) { panel in
+            guard let report = panel.inputReport else { return }
+            let current = DeviceProtocol.TouchGesture.allCases.map { input in
+                codes[input]?.rawValue ?? report.current(input) ?? 0
+            }
+            let defaults = DeviceProtocol.TouchGesture.allCases.map {
+                report.defaultCode($0) ?? 0
+            }
+            panel.inputReport = DeviceProtocol.InputReport(
+                inputs: report.inputs, functions: report.functions,
+                current: current, defaults: defaults, flags: flags,
+                mapInForce: true)
+        }
     }
 
     /// Advance this panel to the next display in the source ring.

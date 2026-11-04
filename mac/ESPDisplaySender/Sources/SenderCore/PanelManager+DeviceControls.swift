@@ -563,7 +563,8 @@ extension PanelManager {
     private func performUSBControl(
         _ command: String,
         path: String,
-        serviceName: String
+        serviceName: String,
+        onSuccess: (@MainActor () -> Void)? = nil
     ) async {
         usbControlsInFlight += 1
         defer { usbControlsInFlight -= 1 }
@@ -581,6 +582,7 @@ extension PanelManager {
         }
         switch result {
         case .success:
+            onSuccess?()
             await reprobeAfterUSBControl(path)
         case .failure(let reason):
             await reprobeAfterUSBControl(path)
@@ -596,11 +598,12 @@ extension PanelManager {
         }
     }
 
-    private func queueUSBControl(
+    func queueUSBControl(
         _ command: String,
         path: String,
         serviceName: String,
-        coalescingBrightness: Bool = false
+        coalescingBrightness: Bool = false,
+        onSuccess: (@MainActor () -> Void)? = nil
     ) {
         if coalescingBrightness {
             pendingUSBBrightness[serviceName] = (command, path)
@@ -622,7 +625,8 @@ extension PanelManager {
         } else {
             Task { @MainActor [weak self] in
                 await self?.performUSBControl(
-                    command, path: path, serviceName: serviceName)
+                    command, path: path, serviceName: serviceName,
+                    onSuccess: onSuccess)
             }
         }
     }
