@@ -248,22 +248,87 @@ extension PanelManager {
     /// board is verified on USB, serial CFGINMAP persists the same full map.
     func syncInputMap(for serviceName: String) {
         guard let panel = panels.first(where: { $0.serviceName == serviceName }),
-              panel.capabilities.contains(.inputMap), panel.boardMapIsNameable,
-              !panel.boardMapIsCurrent
+              panel.capabilities.contains(.inputMap), panel.boardMapIsNameable
         else { return }
         let codes = panel.boardCodes
         let flags = panel.boardFlags
         if let session = sessions[serviceName] {
+            guard !panel.boardMapIsCurrent else { return }
             session.sendInputMap(DeviceProtocol.inputMapPacket(codes, flags: flags))
             return
         }
-        guard let path = verifiedUSBDevice(for: serviceName)?.path else { return }
-        queueUSBControl(
-            ConfigCommands.setInputMap(codes, flags: flags),
-            path: path, serviceName: serviceName,
-            onSuccess: { [weak self] in
-                self?.markInputMapCurrent(codes, flags: flags, for: serviceName)
-            })
+        guard let device = verifiedUSBDevice(for: serviceName),
+              let hardwareID = ConfigCommands.canonicalHardwareID(device.hardwareID)
+        else { return }
+        // A write already running can make a currently reported map stale. In
+        // that case record this map even if it happens to match that report.
+        guard !panel.boardMapIsCurrent || usbInputMapTasks[hardwareID] != nil
+        else { return }
+        queueUSBInputMap(
+            codes, flags: flags, serviceName: serviceName,
+            path: device.path, hardwareID: hardwareID)
+    }
+
+    private func queueUSBInputMap(
+        _ codes: [DeviceProtocol.TouchGesture: DeviceProtocol.BoardFunctionCode],
+        flags: UInt8,
+        serviceName: String,
+        path: String,
+        hardwareID: String
+    ) {
+        pendingUSBInputMaps[hardwareID] = USBInputMapRequest(
+            serviceName: serviceName, path: path, hardwareID: hardwareID,
+            codes: codes, flags: flags)
+        guard usbInputMapTasks[hardwareID] == nil else { return }
+        let work = Task { @MainActor [weak self] in
+            guard let self else { return }
+            while !Task.isCancelled,
+                  let request = self.pendingUSBInputMaps.removeValue(forKey: hardwareID) {
+                await self.performUSBInputMap(request)
+            }
+            self.usbInputMapTasks[hardwareID] = nil
+        }
+        usbInputMapTasks[hardwareID] = work
+    }
+
+    private func inputMapRequestStillTargetsVerifiedDevice(
+        _ request: USBInputMapRequest
+    ) -> Bool {
+        guard let panel = panels.first(where: {
+            $0.serviceName == request.serviceName
+        }),
+              stableHardwareID(of: panel) == request.hardwareID,
+              let device = verifiedUSBDevice(for: request.serviceName),
+              device.path == request.path,
+              ConfigCommands.canonicalHardwareID(device.hardwareID) == request.hardwareID
+        else { return false }
+        return true
+    }
+
+    private func performUSBInputMap(_ request: USBInputMapRequest) async {
+        // This runs when the queued task actually reaches the serial write,
+        // not when an earlier UI edit first named the port.
+        guard inputMapRequestStillTargetsVerifiedDevice(request) else { return }
+        usbControlsInFlight += 1
+        defer { usbControlsInFlight -= 1 }
+        let generation = usbPathGeneration(request.path)
+        let sender = usbControlSender
+        let command = ConfigCommands.setInputMap(request.codes, flags: request.flags)
+        let result = await Task.detached(priority: .utility) {
+            sender(command, request.path, 4)
+        }.value
+        guard generation == usbPathGeneration(request.path),
+              inputMapRequestStillTargetsVerifiedDevice(request)
+        else { return }
+        switch result {
+        case .success:
+            markInputMapCurrent(
+                request.codes, flags: request.flags, for: request.serviceName)
+            await reprobeAfterUSBControl(request.path)
+        case .failure(let reason):
+            await reprobeAfterUSBControl(request.path)
+            operationOutcome = .failure("USB control failed", reason)
+        }
     }
 
     private func markInputMapCurrent(
@@ -271,6 +336,9 @@ extension PanelManager {
         flags: UInt8,
         for serviceName: String
     ) {
+        guard let panel = panels.first(where: { $0.serviceName == serviceName }),
+              panel.boardCodes == codes, panel.boardFlags == flags
+        else { return }
         updatePanel(serviceName) { panel in
             guard let report = panel.inputReport else { return }
             let current = DeviceProtocol.TouchGesture.allCases.map { input in

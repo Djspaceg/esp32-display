@@ -287,6 +287,98 @@ final class InputMappingTests: XCTestCase {
         XCTAssertTrue(subject.panels.first?.boardMapIsCurrent == true)
     }
 
+    /// USB writes finish in an arbitrary order. A later edit must remain the
+    /// board's final map even when its predecessor had already opened the tty.
+    @MainActor
+    func testOfflineUSBMapKeepsTheLatestEditAfterAnEarlierWriteFinishes() async {
+        let path = "/dev/cu.usbmodem-map-test"
+        var panel = reportingPanel()
+        panel.hardwareID = "020000123456"
+        panel.usbHardwareID = panel.hardwareID
+        let subject = PanelManager(
+            previewPanels: [panel], savedNetworkNames: [], usbSerialPorts: [path])
+        let commands = LockedBox<[String]>([])
+        let releaseFirstWrite = DispatchSemaphore(value: 0)
+        subject.usbControlSender = { command, _, _ in
+            let count = commands.update {
+                $0.append(command)
+                return $0.count
+            }
+            if count == 1 { releaseFirstWrite.wait() }
+            return .success("CFGOK inmap")
+        }
+        subject.usbControlReprobe = { _, _ in }
+        subject.noteUSBIdentity(
+            path: path,
+            identity: WifiConfigUI.usbIdentity(from:
+                "CFGINFO name64=UGFuZWw= id=020000123456 ssid64= ssid= "
+                    + "caps=00800000"),
+            generation: subject.usbPathGeneration(path))
+
+        subject.setInputFunction(
+            .mac(.cycleSource(forward: true)), for: .bootSinglePress, on: "panel")
+        for _ in 0..<100 where commands.get().count < 1 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        subject.setInputFunction(.board(.rotate180), for: .bootSinglePress, on: "panel")
+        let latestCommand = ConfigCommands.setInputMap(
+            subject.panels.first?.boardCodes ?? [:],
+            flags: subject.panels.first?.boardFlags ?? 0)
+        for _ in 0..<20 where commands.get().count == 1 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(commands.get().count, 1)
+        releaseFirstWrite.signal()
+        for _ in 0..<100 where commands.get().count < 2
+            || subject.usbControlsInFlight != 0 {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertEqual(commands.get(), [
+            "CFGINMAP 1111111111345600|1",
+            latestCommand
+        ])
+        XCTAssertTrue(subject.panels.first?.boardMapIsCurrent == true)
+    }
+
+    /// A task created while a port names this board must not write after the
+    /// same macOS path has been observed as another board.
+    @MainActor
+    func testOfflineUSBMapRejectsQueuedWriteAfterPortIdentityChanges() async {
+        let path = "/dev/cu.usbmodem-map-test"
+        var panel = reportingPanel()
+        panel.hardwareID = "020000123456"
+        panel.usbHardwareID = panel.hardwareID
+        let subject = PanelManager(
+            previewPanels: [panel], savedNetworkNames: [], usbSerialPorts: [path])
+        let commands = LockedBox<[String]>([])
+        subject.usbControlSender = { command, _, _ in
+            commands.update { $0.append(command) }
+            return .success("CFGOK inmap")
+        }
+        subject.usbControlReprobe = { _, _ in }
+        subject.noteUSBIdentity(
+            path: path,
+            identity: WifiConfigUI.usbIdentity(from:
+                "CFGINFO name64=UGFuZWw= id=020000123456 ssid64= ssid= "
+                    + "caps=00800000"),
+            generation: subject.usbPathGeneration(path))
+
+        subject.setInputFunction(
+            .mac(.cycleSource(forward: true)), for: .bootSinglePress, on: "panel")
+        subject.noteUSBIdentity(
+            path: path,
+            identity: WifiConfigUI.usbIdentity(from:
+                "CFGINFO name64=T3RoZXI= id=020000abcdef ssid64= ssid= "
+                    + "caps=00800000"),
+            generation: subject.usbPathGeneration(path))
+        for _ in 0..<100 where commands.get().isEmpty {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertTrue(commands.get().isEmpty)
+    }
+
     // MARK: dispatch
 
     /// A BOOT press the map gave this Mac arrives like a gesture and runs its

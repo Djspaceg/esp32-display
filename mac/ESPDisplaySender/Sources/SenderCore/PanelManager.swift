@@ -268,6 +268,17 @@ final class PanelManager: ObservableObject {
     /// values; only the latest one should open a serial transaction.
     var usbBrightnessTasks: [String: Task<Void, Never>] = [:]
     var pendingUSBBrightness: [String: (command: String, path: String)] = [:]
+    /// Input-map writes are ordered per board. The request held while another
+    /// map is writing is always the user's latest complete map.
+    struct USBInputMapRequest {
+        let serviceName: String
+        let path: String
+        let hardwareID: String
+        let codes: [DeviceProtocol.TouchGesture: DeviceProtocol.BoardFunctionCode]
+        let flags: UInt8
+    }
+    var usbInputMapTasks: [String: Task<Void, Never>] = [:]
+    var pendingUSBInputMaps: [String: USBInputMapRequest] = [:]
     var usbControlSender: @Sendable (
         _ command: String, _ path: String, _ timeout: TimeInterval
     ) -> WifiConfigUI.CommandResult = { command, path, timeout in

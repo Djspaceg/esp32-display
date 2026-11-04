@@ -425,6 +425,12 @@ extension PanelManager {
             // arrives here, and the signature check makes the repeat ones free.
             for serviceName in matchingServices {
                 syncWifiPresetsIfNeeded(for: serviceName)
+                // A fresh CFGSHOW is also an opportunity to persist saved
+                // assignments without a WiFi session. Do not restart a map
+                // operation from its own reprobe; that write owns its retry.
+                if usbInputMapTasks[hardwareID] == nil {
+                    syncInputMap(for: serviceName)
+                }
             }
         }
     }
