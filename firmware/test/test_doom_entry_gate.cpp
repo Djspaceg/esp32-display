@@ -2634,7 +2634,7 @@ static int mapSurvivesARestartAndCanBeReset() {
   // With nothing held back, a restart writes nothing more.
   Serial.captured.clear();
   runShutdownHandlers();
-  CHECK(Serial.captured.find("map not saved") == std::string::npos);
+  CHECK(Serial.captured.find("map fail") == std::string::npos);
   loadInputMap();
   hbPort = 0;
   CHECK(inputFunctionFor(2) == 4);
@@ -2688,9 +2688,9 @@ static int mapSurvivesARestartAndCanBeReset() {
     applyPendingInputMap();
   }
   size_t attempts = 0;
-  for (size_t at = Serial.captured.find("map not saved");
+  for (size_t at = Serial.captured.find("map fail");
        at != std::string::npos;
-       at = Serial.captured.find("map not saved", at + 1)) {
+       at = Serial.captured.find("map fail", at + 1)) {
     ++attempts;
   }
   CHECK(attempts == 1);

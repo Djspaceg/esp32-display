@@ -260,7 +260,7 @@ static bool saveInputMap(bool onlyIfNeeded) {
   portENTER_CRITICAL(&inputMapMux);
   saveInProgress = false;
   portEXIT_CRITICAL(&inputMapMux);
-  if (!saved) Serial.println("map not saved");
+  if (!saved) Serial.println("map fail");
   return saved;
 }
 
@@ -287,12 +287,6 @@ bool applyPendingInputMap(bool saveNow) {
   }
   const bool needsSave = mapNeedsSave;
   portEXIT_CRITICAL(&inputMapMux);
-  if (changed) {
-    char line[64];
-    formatInputMap(line, sizeof(line));
-    Serial.printf("map:%s f=%u\n", line,
-                  (unsigned)next.flags);
-  }
   if (!needsSave) return true;
   // The same sender as the last save saves at once - unless another
   // sender's change has been held back since, which is the two-apps case the
