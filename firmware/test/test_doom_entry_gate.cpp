@@ -2360,12 +2360,59 @@ static int touchLogOnlyLogsAndMarks() {
 static int defaultMapIsTodaysBehaviour() {
   resetObservations();
   loadInputMap();
-  CHECK(Serial.captured.find("input map: 1111111112345600 (defaults)") !=
+  CHECK(Serial.captured.find("map: 1111111112345600 (defaults)") !=
         std::string::npos);
   CHECK(bootShortPressesAsDefault());
   // Choosing today's map from the sender stores no map at all.
   CHECK(setInputMap(mapWithBoot(2, 3, 4, 5, 6)));
   CHECK(fakeNvsBytes.count("inmap") == 0);
+  return 0;
+}
+
+// A board with no active sender stays usable: its untouched map becomes the
+// built-in on-device map rather than dropping every touch gesture on the floor.
+static int noSenderUsesStandaloneTouchActions() {
+  resetObservations();
+  touchAvailable = true;
+  hbPort = 0;
+  boardVariant = board::Variant::LilygoTwatchS3;
+  bcfg = &board::configFor(boardVariant);
+  loadInputMap();
+  CHECK(inputFunctionFor((uint8_t)deviceproto::TouchGesture::Tap) ==
+        (uint8_t)deviceproto::InputFunction::StatusScreen);
+  CHECK(inputFunctionFor((uint8_t)deviceproto::TouchGesture::LongPress) ==
+        (uint8_t)deviceproto::InputFunction::BootMenu);
+  CHECK(inputFunctionFor((uint8_t)deviceproto::TouchGesture::PowerKeyPress) ==
+        (uint8_t)deviceproto::InputFunction::StatusScreen);
+  CHECK(
+      inputFunctionFor((uint8_t)deviceproto::TouchGesture::PowerKeyLongPress) ==
+      (uint8_t)deviceproto::InputFunction::BootMenu);
+  boardVariant = board::Variant::P4_4C;
+  bcfg = &board::configFor(boardVariant);
+  loadInputMap();
+  CHECK(inputFunctionFor((uint8_t)deviceproto::TouchGesture::PowerKeyPress) ==
+        (uint8_t)deviceproto::InputFunction::Nothing);
+  return 0;
+}
+
+// A sender that has gone silent is no more reachable than one that never
+// contacted the board. Its untouched map must therefore become local too.
+static int staleSenderUsesStandaloneTouchActions() {
+  resetObservations();
+  touchAvailable = true;
+  hbPort = 50000;
+  hbIp = 0x0a000002;
+  idleActive = true;
+  boardVariant = board::Variant::LilygoTwatchS3;
+  bcfg = &board::configFor(boardVariant);
+  loadInputMap();
+  CHECK(inputFunctionFor((uint8_t)deviceproto::TouchGesture::Tap) ==
+        (uint8_t)deviceproto::InputFunction::StatusScreen);
+  CHECK(setInputMap({(uint8_t)deviceproto::InputFunction::Rotate180}));
+  CHECK(inputFunctionFor((uint8_t)deviceproto::TouchGesture::Tap) ==
+        (uint8_t)deviceproto::InputFunction::Rotate180);
+  boardVariant = board::Variant::P4_4C;
+  bcfg = &board::configFor(boardVariant);
   return 0;
 }
 
@@ -2550,8 +2597,9 @@ static int mapSurvivesARestartAndCanBeReset() {
   loadInputMap();
   CHECK(inputFunctionFor(2) == 5);
   CHECK(Serial.captured.find("(saved)") != std::string::npos);
-  // A malformed map changes nothing; an empty one restores the defaults and
-  // removes the stored copy.
+  // A malformed map changes nothing; an empty one removes the stored copy and
+  // restores the P4's original sender-first default while no sender is
+  // present; the standalone fallback is specific to the T-Watch-S3.
   const uint8_t bad[9] = {'E', 'M', 'A', 'P', 1, 1, 0, 0, 9};
   CHECK(!offerInputMap(bad, sizeof(bad)));
   CHECK(setInputMap({}));
@@ -2586,7 +2634,7 @@ static int mapSurvivesARestartAndCanBeReset() {
   // With nothing held back, a restart writes nothing more.
   Serial.captured.clear();
   runShutdownHandlers();
-  CHECK(Serial.captured.find("input map: saved") == std::string::npos);
+  CHECK(Serial.captured.find("map not saved") == std::string::npos);
   loadInputMap();
   hbPort = 0;
   CHECK(inputFunctionFor(2) == 4);
@@ -2640,8 +2688,9 @@ static int mapSurvivesARestartAndCanBeReset() {
     applyPendingInputMap();
   }
   size_t attempts = 0;
-  for (size_t at = Serial.captured.find("NOT saved"); at != std::string::npos;
-       at = Serial.captured.find("NOT saved", at + 1)) {
+  for (size_t at = Serial.captured.find("map not saved");
+       at != std::string::npos;
+       at = Serial.captured.find("map not saved", at + 1)) {
     ++attempts;
   }
   CHECK(attempts == 1);
@@ -2668,6 +2717,8 @@ int main() {
   }
   loadInputMap();
   if (defaultMapIsTodaysBehaviour() != 0) return 1;
+  if (noSenderUsesStandaloneTouchActions() != 0) return 1;
+  if (staleSenderUsesStandaloneTouchActions() != 0) return 1;
   if (remappedSingleWaitsOutTheDoubleWindow() != 0) return 1;
   if (remappedSingleWithNothingAboveActsAtOnce() != 0) return 1;
   if (theStatusScreenKeepsItsPress() != 0) return 1;

@@ -8,10 +8,35 @@
 #include "app_state.h"
 #include "boot_menu.h"
 #include "device_protocol.h"
+#include "display_power.h"
 #include "net_link.h"
 
 static deviceproto::InputMap activeMap;
 static deviceproto::InputMap defaultMap;
+// The T-Watch-S3's offline map. Its crown is the PWR key, so the final two
+// entries are local too. The regular map stays sender-first on every board.
+static const deviceproto::InputMap standaloneTwatchMap = {
+    {
+        (uint8_t)deviceproto::InputFunction::Nothing,
+        (uint8_t)deviceproto::InputFunction::StatusScreen,
+        (uint8_t)deviceproto::InputFunction::Rotate180,
+        (uint8_t)deviceproto::InputFunction::Rotate180,
+        (uint8_t)deviceproto::InputFunction::WifiSelector,
+        (uint8_t)deviceproto::InputFunction::BootMenu,
+        (uint8_t)deviceproto::InputFunction::BootMenu,
+        (uint8_t)deviceproto::InputFunction::Sender,
+        (uint8_t)deviceproto::InputFunction::Sender,
+        (uint8_t)deviceproto::InputFunction::Sender,
+        (uint8_t)deviceproto::InputFunction::StatusScreen,
+        (uint8_t)deviceproto::InputFunction::WifiSelector,
+        (uint8_t)deviceproto::InputFunction::BootMenu,
+        (uint8_t)deviceproto::InputFunction::Rotate180,
+        (uint8_t)deviceproto::InputFunction::DisplayPower,
+        (uint8_t)deviceproto::InputFunction::StatusScreen,
+        (uint8_t)deviceproto::InputFunction::BootMenu,
+    },
+    0,
+};
 static deviceproto::InputMap pendingMap;
 static bool pendingMapReady = false;
 static uint32_t pendingSenderIp = 0;
@@ -106,7 +131,7 @@ void loadInputMap() {
   }
   char line[64];
   formatInputMap(line, sizeof(line));
-  Serial.printf("input map: %s%s\n", line,
+  Serial.printf("map: %s%s\n", line,
                 memcmp(&activeMap, &defaultMap, sizeof(activeMap)) == 0
                     ? " (defaults)" : " (saved)");
 }
@@ -124,6 +149,16 @@ static bool storedMapInForce() {
 }
 
 static const deviceproto::InputMap &mapInForce() {
+  // With no sender, or after the existing idle card has declared its sender
+  // silent, preserve every deliberate saved assignment but replace the
+  // untouched T-Watch sender-only map with useful on-device actions.
+  if (hbPort == 0 || idleActive) {
+    if (boardVariant == board::Variant::LilygoTwatchS3 &&
+        memcmp(&activeMap, &defaultMap, sizeof(activeMap)) == 0) {
+      return standaloneTwatchMap;
+    }
+    return activeMap;
+  }
   return storedMapInForce() ? activeMap : defaultMap;
 }
 
@@ -225,7 +260,7 @@ static bool saveInputMap(bool onlyIfNeeded) {
   portENTER_CRITICAL(&inputMapMux);
   saveInProgress = false;
   portEXIT_CRITICAL(&inputMapMux);
-  Serial.printf("input map: %s\n", saved ? "saved" : "NOT saved");
+  if (!saved) Serial.println("map not saved");
   return saved;
 }
 
@@ -255,7 +290,7 @@ bool applyPendingInputMap(bool saveNow) {
   if (changed) {
     char line[64];
     formatInputMap(line, sizeof(line));
-    Serial.printf("input map: %s flags=%u from sender\n", line,
+    Serial.printf("map:%s f=%u\n", line,
                   (unsigned)next.flags);
   }
   if (!needsSave) return true;
